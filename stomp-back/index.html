@@ -135,7 +135,6 @@ class Game{
   current=0
   unlock=0
   pause=-Infinity
-  tapped=-Infinity
   queuedTo=0
   knocksUntil=Infinity
   pushed=Infinity
@@ -262,8 +261,11 @@ class Game{
         ...[0,1,2,3].map(i=>hit(at+greeting(i),'morning',i))].map(e=>({...e,shift:this.key,gain:(e.gain??1)*1.4}))
     }
     if(!['place','you','jam','listen'].includes(p))return []
-    const rest=t-this.tapped
-    this.tapped=t
+    // 已放好的格子只响一下，不再参与校准、计分或改谱。
+    if(p==='place'){
+      const slot=wrap(this.clock.nearest(t-this.start-this.cal.offset))
+      if(this.slots[slot]===this.current)return [{...hit(t,'broom',slot),repeat:true}]
+    }
     const n=this.cal.locate(raw-this.start,latency,this.clock,p==='place'&&this.current===0)
     if(p==='listen')return this.followTap(t,n)
     const i=wrap(n),owner=this.slots[i],out=[hit(t,'broom',i)]
@@ -277,7 +279,7 @@ class Game{
       if(target===undefined)return out
       if(Math.min(wrap(i-target),wrap(target-i))>1&&t<this.you+2*this.clock.loop)return out
       this.slots[target]=4
-      this.notes[target].push({owner:4,from:this.boundary(raw),to:Infinity})
+      this.notes[target].push({owner:4,from:this.boundary(raw)})
       if(this.count===2){
         // 很早补满时，给玩家一段自由发挥，八圈后进入四圈满员。
         this.jamBeat=Math.max(128,this.boundary(raw))
@@ -304,18 +306,9 @@ class Game{
     const kind=family[this.current]
     const note={...hit(t,kind,i),...this.score(kind,n,this.count)}
     out.push(note)
-    if(owner===this.current){
-      // 手快点成两下，不把刚放下的东西拿走；一直狂按的不算手快，照样会拿走。
-      // 超过一圈还没排满，同一拍就不再撤，免得卡关。下一圈照常可以撤回。
-      const last=this.notes[i].at(-1),twice=last.calm&&t-last.at<.2
-      if(last.from===n+16&&(twice||t>=(this.unlock||this.start)+this.clock.loop))return out
-      this.slots[i]=-1
-      this.notes[i].at(-1).to=raw+.12
-    }else{
-      this.slots[i]=this.current
-      this.notes[i].push({owner:this.current,index:this.count-1,from:n+16,to:Infinity,at:t,calm:rest>.24})
-      if(this.count===quota[this.current])this.lock(t,raw,n)
-    }
+    this.slots[i]=this.current
+    this.notes[i].push({owner:this.current,index:this.count-1,from:n+16})
+    if(this.count===quota[this.current])this.lock(t,raw,n)
     return out
   }
   beat(n,replay=false){
@@ -327,8 +320,7 @@ class Game{
     const shift=replay||jam&&bar>=4?this.key:0
     const round=this.rounds[layer-1]
     const solo=!replay&&round&&n<round.end?round.who:-1
-    const note=this.notes[i].find(v=>replay?v.to===Infinity:
-      (n>=v.from||v.owner<layer)&&t<v.to)
+    const note=this.notes[i].find(v=>replay||n>=v.from||v.owner<layer)
     const owner=this.slots[i]===-2?-2:note?.owner
     const out=[]
     function add(kind,gain,extra={},direct=false){
@@ -907,7 +899,8 @@ function mix(events,seconds,seed=156,recordings){
 return {overlap,voices,bank,limit,safety,duck,volume,speed,wallQ,lowpass,mix,rate,pitch}
 })()
 M['画风.mjs']=(()=>{
-// 软胶玩具屋的画法。只管怎么画，不管规则和时间。单位跟 试玩.html 一样。
+const {quota}=M['核心.mjs']
+// 软胶玩具屋的画法。单位跟 试玩.html 一样。
 // 光从左上来：上沿亮、下沿暗、左亮右暗，跟 模型/渲染.mjs 一致。
 const ink='#254056',cream='#fff4d8',coral='#ff7966',mint='#7addbc',gold='#ffcf58'
 
@@ -1003,25 +996,60 @@ function stroke(ctx,points,color=ink,width=4){
   ctx.stroke()
 }
 
+const namesZh=['小红','小蓝','小绿','小黄'],namesEn=['Red','Blue','Green','Yellow']
+// 第一家教两件事：先学会放，放下第一只再说宝宝。
+const hintsZh=[['拖鞋走到哪格，点一下，就落在哪格','宝宝在睡觉，别敲那两格'],['挑空的格子，别踩到别人']]
+const hintsEn=[['The slipper walks along. Tap to drop it.','Shh, the baby’s asleep. Skip those two slots.'],['Pick empty slots. Don’t bump the others.']]
+// 任务只随段落变。撞格的短提示由画面临时盖在上面。
+function prompt(g,t,zh,first=true){
+  const phase=g.phase(t),names=zh?namesZh:namesEn
+  if(phase==='noise')return first&&g.taps.length<3?{hint:zh?'随便点几下，或按空格':'Tap a few times, or press Space'}:{}
+  if(phase==='quiet'&&t<g.stop+2)return {text:zh?'全楼都安静了……':'The whole building goes quiet…'}
+  if(phase==='quiet'&&t<g.start)
+    return {text:zh?'那就教他们打拍子！':'Then teach them a beat!'}
+  if(phase==='place'){
+    const who=g.current,total=quota[who],hints=(zh?hintsZh:hintsEn)[who]
+    const text=zh?'教'+names[who]+'跺敲拍敲'[who]+' '+total+' 下':
+      'Teach '+names[who]+' '+total+' '+['stomps','clangs','slams','crashes'][who]
+    return {text,who,total,filled:g.count,hint:first?hints?.[Math.min(g.count,hints.length-1)]:undefined}
+  }
+  if(phase==='listen'){
+    const {who,end}=g.rounds.at(-1),last=who===quota.length-1
+    if(!last&&t>=g.at(end-4))return {text:(zh?'下一位：':'Next: ')+names[who+1]}
+    const text=last?(zh?'全楼都学会了！':'The whole building’s got it!'):
+      names[who]+(zh?'学会了，听！':'’s got it. Listen!')
+    return {text,who,total:quota[who],filled:quota[who]}
+  }
+  if(phase==='baby')return {text:t<g.laugh?(zh?'嘘……':'Shhh…'):(zh?'宝宝也笑了！':'Even the baby loves it!')}
+  if(phase==='you'&&g.count<g.yours.length){
+    const total=g.yours.length
+    return {text:zh?'你也来 '+total+' 下！':'Now add '+total+' of yours!',who:4,total,filled:g.count}
+  }
+  if(phase==='jam'||phase==='you')return {text:zh?'随便敲！掀翻屋顶！':'Go wild! Bring the house down!'}
+  return {}
+}
+
 // 只读 tap 返回的事件和落格后的状态。hey.slot 是住户编号，敲的位置在 broom 上。
 function tapCue(events,slots,pointer,zh){
   const first=events[0]
   if(!first)return
   const {slot,t,kind}=first
   if(kind!=='broom'&&kind!=='mine')return
+  if(first.repeat)return {slot,t,repeat:true}
   if(events.some(e=>e.kind==='hey'&&e.cheer===undefined))
     return {slot,t,taken:true,text:zh?'这格有人了！':'Taken!'}
   if(events.some(e=>e.kind==='hum'))
-    return {slot,t,hush:true,text:zh?'嘘！宝宝在睡':'Shh! Baby’s asleep'}
+    return {slot,t,hush:true,text:zh?'嘘！别敲宝宝的格子':'Shh! Not the baby’s slot'}
   if(kind==='mine'||slots[slot]>=0&&events.length>1&&events[1].kind!=='solo')
-    return {slot,t,pointer,text:zh?'踩中！':'Got it!'}
+    return {slot,t,pointer,drop:true}
 }
 function visibleCue(cue,t,pointer){
   if(!cue||t<cue.t)return
+  if(cue.repeat)return t<cue.t+.2?cue:undefined
   if(cue.taken||cue.hush? t<cue.t+.8 : pointer===cue.pointer)return cue
 }
 function slotMark(ctx,x,y,size,cue,age){
-  if(cue.hush)return
+  if(cue.hush||cue.repeat)return
   ctx.save()
   if(cue.taken){
     // 叉只占右上角：格子里是谁的东西要一直看得见，才知道撞了谁。
@@ -1240,6 +1268,56 @@ function prop(ctx,S,i,x,y,s,tilt=i===4?.32:0){
   ctx.translate(x,y)
   ctx.rotate(tilt)
   S.center(ctx,name,0,0,0,fit[i]*s)
+  ctx.restore()
+}
+// 手、落下和格内都用同一张图。细长的扫帚斜拿，柜门按高度限幅。
+function handPose(L,S,who,step,progress,blocked,returning=false){
+  const i=(step%16+16)%16,slot=L.slots[i],prev=L.slots[i-1],w=slot.w
+  const scale=w*(who===4?.92:who===2?.74:.8)/propExtent(S,who)
+  const tilt=who===4?.78:0
+  const h=scale*(propHeight(S,who)*Math.cos(tilt)+S.size(kinds[who])[0]*fit[who]*Math.sin(tilt))
+  const pop=returning||prev?.cy!==slot.cy
+  const u=Math.min(1,Math.max(0,progress/.3)),slide=u*u*(3-2*u)
+  return {x:pop?slot.cx:prev.cx+(slot.cx-prev.cx)*slide,
+    y:slot.y-h/2+w*(blocked?-.05:.12),tilt,alpha:blocked?.36:1,
+    scale:scale*(pop?.55+.45*slide+.12*Math.sin(u*Math.PI):1)}
+}
+function arrow(ctx,x,y,w,phase){
+  const d=w*.16
+  y+=w*(.04+.07*Math.sin(phase*Math.PI*2))
+  for(const [color,width] of [['#fff7cf',.15],[ink,.083]]){
+    stroke(ctx,[[x,y-d*1.35],[x,y+d]],color,w*width)
+    stroke(ctx,[[x-d,y],[x,y+d],[x+d,y]],color,w*width)
+  }
+}
+function landing(ctx,S,who,x,y,scale,from,age){
+  const u=Math.min(1,Math.max(0,age/.1))**2
+  const squash=.23*Math.sin(Math.PI*Math.min(1,Math.max(0,(age-.1)/.12)))
+  ctx.save()
+  ctx.translate(from.x+(x-from.x)*u,from.y+(y-from.y)*u+propHeight(S,who)*scale*squash/2)
+  ctx.scale(1+squash*.54,1-squash)
+  prop(ctx,S,who,0,0,from.scale+(scale-from.scale)*u,from.tilt*(1-u)+(who===4?.32:0)*u)
+  ctx.restore()
+}
+// 第一局标出哪一位是你。头上够高就放头上，不够就放在左手边。x、y 是身子中间，s 是人的大小。
+function youTag(ctx,text,x,y,s,bob=0){
+  const above=y-37*s>58,z=above?28:23
+  ctx.save()
+  ctx.font='900 '+z+'px system-ui'
+  ctx.textAlign='center'
+  const h=z*1.42,w=Math.max(h*1.15,ctx.measureText(text).width+z*.8)
+  if(above)ctx.translate(x,y-37*s-15-h/2+bob)
+  else ctx.translate(Math.max(12+w/2,x-42*s-13-w/2)+bob,y-4*s)
+  ctx.fillStyle=ink
+  ctx.beginPath()
+  if(above){ctx.moveTo(-8,h/2-2);ctx.lineTo(8,h/2-2);ctx.lineTo(0,h/2+9)}
+  else{ctx.moveTo(w/2-2,-8);ctx.lineTo(w/2-2,8);ctx.lineTo(w/2+9,0)}
+  ctx.fill()
+  ctx.beginPath()
+  ctx.roundRect(-w/2,-h/2,w,h,h/2)
+  ctx.fill()
+  ctx.fillStyle='#fffaf0'
+  ctx.fillText(text,0,z*.36)
   ctx.restore()
 }
 function plate(ctx,S,x,y,s,skin){
@@ -1545,7 +1623,7 @@ function title(ctx,s,x,y,size){
   ctx.fillText(s,x,y)
 }
 
-return {colors,mix,sprites,slab,ball,shadow,stroke,tapCue,visibleCue,slotMark,room,pane,board,face,person,crib,propHeight,propExtent,prop,plate,doorway,washer,dent,sun,sunbeams,crack,crumbs,party,cloud,bush,backdrop,lawn,ground,button,star,title,ink,cream,coral,mint,gold}
+return {colors,mix,sprites,slab,ball,shadow,stroke,prompt,tapCue,visibleCue,slotMark,room,pane,board,face,person,crib,propHeight,propExtent,prop,handPose,arrow,landing,youTag,plate,doorway,washer,dent,sun,sunbeams,crack,crumbs,party,cloud,bush,backdrop,lawn,ground,button,star,title,ink,cream,coral,mint,gold}
 })()
 M['版面.mjs']=(()=>{
 // 画布用逻辑单位。房间统一用 298 宽的小坐标，scale 同时作用于两个方向。
@@ -1569,11 +1647,12 @@ function layout(width,height){
   const margin=(extra-3*(wall-low)*big)/2
   // 屋子高了，人和东西跟着大：0 是最矮的屋，1 是手机上的屋。
   const grow=Math.min(1,(wall-117)/70)
-  const top=(tall?150:88)+margin
-  const board=box(mid,top+(tall?138:59),tall?912:1200,tall?276:118)
+  // 每排格子上面留出手持道具的高度，第二排也不会遮住第一排。
+  const top=(tall?164:96)+margin
+  const board=box(mid,top+(tall?167:59),tall?912:1200,tall?334:118)
   const cols=tall?8:16,pitch=tall?110:73,size=pitch*.88
   const slots=Array.from({length:16},(_,i)=>box(
-    mid+(i%cols-(cols-1)/2)*pitch,top+(tall?76+Math.floor(i/cols)*128:59),
+    mid+(i%cols-(cols-1)/2)*pitch,top+(tall?76+Math.floor(i/cols)*190:65),
     size,tall?size:size*1.04))
   const status=box(mid,top-(tall?75:46),tall?884:1180,tall?124:84)
   const start=box(mid,tall?slots[8].cy:board.cy,tall?740:620,tall?108:82)
@@ -1582,7 +1661,7 @@ function layout(width,height){
     slots[0].cy,tall?100:72,tall?100:76))
   const door=box(mid,status.cy,tall?864:670,tall?104:62)
 
-  const base=top+(tall?284:120),row=(wall+3)*big
+  const base=board.y+board.h+(tall?8:2),row=(wall+3)*big
   // 顺序和游戏一致：红、蓝、绿、黄、我、地下室（宽版拆成洗衣机房和宝宝房）。
   const places=tall?[[0,0],[1,1],[0,2],[1,0],[0,1],[1,2]]
                    :[[1,0],[2,1],[1,2],[0,1],[1,1],[0,2],[2,2]]
@@ -1622,7 +1701,7 @@ return {layout,camera}
 const {preview,family,quota,wrap,greeting,stages}=M['核心.mjs']
 const {bank,rate,safety,duck,volume,wallQ,speed,overlap}=M['声音.mjs']
 const {unpack}=M['录音.mjs']
-const {tapCue,visibleCue,slotMark,ink,colors,sprites,shadow,stroke,slab,ball,room,pane,board,person,crib,prop,propHeight,propExtent,plate,doorway,dent,washer,sun,sunbeams,cloud,crack,crumbs,party,lawn,ground,button,star,title}=M['画风.mjs']
+const {prompt,youTag,handPose,arrow,landing,tapCue,visibleCue,slotMark,ink,colors,sprites,shadow,stroke,slab,ball,room,pane,board,person,crib,prop,propHeight,propExtent,plate,doorway,dent,washer,sun,sunbeams,cloud,crack,crumbs,party,lawn,ground,button,star,title}=M['画风.mjs']
 const {layout,camera}=M['版面.mjs']
 // iOS 15 那样旧一点的浏览器没有圆角矩形，补一个。
 CanvasRenderingContext2D.prototype.roundRect??=function(x,y,w,h,r){
@@ -1676,7 +1755,7 @@ function wall(hz){
   }
   return walls.get(hz)
 }
-let entry=0,spinGame
+let entry=0,spinGame,firstGame=true,drops=[],lastDrop
 const now=()=>ac.currentTime-origin
 const heard=()=>Math.max(entry,now()-latency())
 function latency(){
@@ -1772,6 +1851,9 @@ async function press(){
     building=ac.createGain()
     building.connect(master)
     const {game,offset}=preview(g?'':new URLSearchParams(location.hash.slice(1)).get('from'))
+    firstGame=!g
+    drops=[]
+    lastDrop=null
     g=game
     entry=offset
     origin=ac.currentTime-offset
@@ -1785,9 +1867,16 @@ async function press(){
   const t=now(),lag=Math.min(t-entry,latency())
   if(g.phase(t-lag)==='noise')g.inputLag??=lag
   const delay=g.phase(t-lag)==='noise'?g.inputLag:lag
+  // 校准会在 tap 里更新，先记下按键时手所在的格子。
+  const time=t-delay,step=time>=g.start?pointer(time):-1
+  const progress=step>=0?stepProgress(time,step):0
   const feedback=g.tap(t,delay)
   if(feedback.some(e=>e.kind==='solo'))bangs.push(t-delay)
-  cue=tapCue(feedback,g.slots,g.start<Infinity?pointer(t-delay):-1,zh)
+  cue=tapCue(feedback,g.slots,step,zh)
+  if(cue?.drop){
+    const who=g.slots[cue.slot]
+    drops[cue.slot]=lastDrop={...cue,who,progress,index:g.slots.filter(v=>v===who).length-1}
+  }
   const hey=feedback.find(e=>e.kind==='hey'&&e.cheer===undefined)
   if(hey)clash={at:t,who:[hey.slot,g.current]}
   // 预排的静场指令可能已经执行。延迟反馈也必须在同一采样点收住。
@@ -1840,10 +1929,10 @@ const zh=/^zh/i.test(navigator.language)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 document.documentElement.lang=zh?'zh':'en'
 const words=zh
-  ?{name:'楼上请跟拍',wait:'马上就好……',title:'点一下，或按空格',knock:'吵死了！乱敲天花板！',letgo:'好，停手',quiet:'……',echo:'咦？楼上在学我！',cry:'宝宝醒了！',
-    listen:'跟着拍！',baby:'嘘……',laugh:'咯咯咯！',you:'你也来两下！',jam:'掀翻屋顶！',line:'一样的吵，踩准了就是歌。',door:'有人敲门，点一下开门',open:'早啊！',tap:'敲！',gap:'等空窗',again:'再来一局',stars:['没人吵架','宝宝没哭','踩得准']}
-  :{name:'STOMP BACK',wait:'Getting ready…',title:'Tap, or press Space',knock:'Too loud! Pound the ceiling!',letgo:'OK, stop',quiet:'…',echo:'They’re copying me!',cry:'You woke the baby!',
-    listen:'Tap along!',baby:'Shhh…',laugh:'Hee hee!',you:'Now add yours!',jam:'Bring the house down!',line:'Same noise. Better timing.',door:'Knock knock! Tap to open',open:'Morning!',tap:'Tap!',gap:'Wait for a gap',again:'Play again',stars:['No fights','No crying','On the beat']}
+  ?{name:'楼上请跟拍',wait:'马上就好……',title:'点一下，或按空格',me:'你',knock:'吵死了！先乱敲天花板！',letgo:'好，停手听听',quiet:'……',echo:'咦？楼上在学我！',cry:'宝宝醒了！',
+    goal:['整栋楼都在吵。','用一个键，教他们打拍子。'],line:'一样的吵，踩准了就是歌。',door:'有人敲门，点一下开门',open:'早啊！',again:'再来一局',stars:['没人吵架','宝宝没哭','踩得准']}
+  :{name:'STOMP BACK',wait:'Getting ready…',title:'Tap, or press Space',me:'YOU',knock:'Too loud! First, pound the ceiling!',letgo:'OK, stop and listen',quiet:'…',echo:'They’re copying me!',cry:'You woke the baby!',
+    goal:['The whole building is noisy.','Teach it a beat with one button.'],line:'Same noise. Better timing.',door:'Knock knock! Tap to open',open:'Morning!',again:'Play again',stars:['No fights','No crying','On the beat']}
 const zoomNavy=[37,64,86],sky=[168,222,248]
 function label(s,x,y,z,c=ink,room=880){
   ctx.font='900 '+z+'px system-ui'
@@ -1945,6 +2034,33 @@ function report(L,view,buttonAge){
 const aim=t=>t-g.start-g.cal.offset
 const pointer=t=>g.clock.nearest(aim(t))
 const lit=t=>wrap(pointer(t))
+// 相邻两次敲击的中点就是 nearest 换格处，含摇摆和校准偏移。
+function stepProgress(t,n){
+  const {at,step}=g.clock
+  return (aim(t)-(at(n-1)+at(n))/2)/step
+}
+function tip({status:b,tall},text){
+  label(text,b.cx,b.y+(tall?82:67),tall?34:22,ink,b.w)
+}
+function taskHeader(L,task,text,t){
+  const {status:b,tall}=L,{hint,who,total,filled}=task
+  const size=tall?58:39,step=tall?56:36,gap=tall?22:16
+  const y=b.y+(hint?(tall?10:20):(tall?48:32))
+  const tray=step*total+12
+  ctx.font='900 '+size+'px system-ui'
+  const width=Math.min(b.w-tray-gap,ctx.measureText(text).width)
+  const x=b.cx+(width+gap-tray)/2
+  label(text,b.cx-(tray+gap)/2,y+size*.34,size,ink,width)
+  board(ctx,x,y-step/2-1,tray,step+2)
+  for(let j=0;j<total;j++){
+    const age=lastDrop?.who===who&&lastDrop.index===j?t-lastDrop.t:Infinity
+    const pop=age>=0&&age<.26?Math.sin(Math.PI*age/.26):0
+    ctx.globalAlpha=j<filled?1:.29
+    prop(ctx,S,who,x+6+(j+.5)*step,y-step*.06*pop,step*(.81+.17*pop)/propExtent(S,who))
+  }
+  ctx.globalAlpha=1
+  if(hint)tip(L,hint)
+}
 function draw(){
   const L=viewport(),{W,H,tall,rooms,me}=L,clock=performance.now()/1000
   const t=g?heard():0,p=g?g.phase(t):'title'
@@ -1981,7 +2097,10 @@ function draw(){
   const sweep=running?aim(t)/g.clock.step:0
   const stepIndex=running?pointer(t):-1,n=running?wrap(stepIndex):-1
   const notice=running&&visibleCue(cue,t,stepIndex)
-  const turn=p==='place'&&g.slots[n]===-1
+  const task=g?prompt(g,t,zh,firstGame):{}
+  const placing=p==='place'||you&&g.count<g.yours.length
+  const turn=placing&&g.slots[n]===-1
+  const progress=running?stepProgress(t,stepIndex):0
   // bar 是这一圈热闹到第几档，ride 再加上这一圈走了多少。
   const loops=jam?(t-g.full)/g.clock.loop:0,lap=Math.floor(loops)
   const bar=jam?stages[lap]??5:0,ride=bar+loops-lap
@@ -1995,7 +2114,7 @@ function draw(){
   const flip=!baby&&pulses.findLast(e=>e.cheer!==undefined&&t>=e.t&&t-e.t<.52)
   const count=pulses.findLast(e=>e.countdown&&t>=e.t&&t-e.t<.24)
   const status={...words,title:starting?words.wait:words.title,noise:g?.taps.length>=3?words.letgo:words.knock,
-    you:you&&g.count===2?words.jam:words.you,baby:smile?words.laugh:words.baby,done:words.again,place:turn?words.tap:words.gap}
+    done:words.again}
   // 宝宝：平时含着奶嘴睡，被踩到先皱一下脸，第三下才哭。后来偷看，笑，跟着一起玩。
   const asleep=!awake&&p!=='cry',grunt=asleep?pulse('hum',.42):0
   const peek=baby&&!smile?(Math.floor(beat/2)%2?8:-8):0
@@ -2012,27 +2131,25 @@ function draw(){
     const {board:b,slots,pitch:w,status:hint}=L
     const intro=p==='title'
     const dancing=bar>=2
-    if(!tall||intro||dancing||L.sun.y+70<hint.y){
+    if(!tall||L.sun.y+70<hint.y||dancing&&L.sun.y+70<hint.cy-36){
       const dx=dancing?18*sway:0
       sun(ctx,L.sun.x+dx,L.sun.y,L.sun.r,clock*.12,dancing)
       cloud(ctx,L.cloud.x+dx,L.cloud.y,L.cloud.scale)
       if(dancing)faces.push({x:L.sun.x+dx,y:L.sun.y,r:L.sun.r})
     }
     if(intro){
-      title(ctx,words.name,hint.cx,hint.cy+(tall?27:0),tall?76:44)
-      const y=tall?L.floor+78:hint.cy+25
-      if(tall)slab(ctx,36,y-38,W-72,76,38,'#fffaf0ed')
-      // 还没开始，星星是空心的。星星紧挨自己那句字，两组之间留得更开，才分得清哪颗配哪句。
-      words.stars.forEach((text,i)=>{
-        const x=W/2+(i-1)*(tall?288:202),z=tall?37:22,r=tall?22:13,gap=tall?12:8
-        ctx.font='900 '+z+'px system-ui'
-        const w=Math.min(ctx.measureText(text).width,tall?208:150),left=x-(w+gap+2*r)/2
-        star(ctx,left+r,y,r,false)
-        label(text,left+2*r+gap+w/2,y+(tall?13:8),z,ink,w)
-      })
+      title(ctx,words.name,hint.cx,b.y-(tall?105:46),tall?62:46)
+      if(tall)words.goal.forEach((line,i)=>label(line,hint.cx,b.y-54+i*41,36,ink,hint.w))
+      else label(words.goal.join(zh?'':' '),hint.cx,b.y-10,25,ink,hint.w)
     }
     else if(p==='door')caption(status[p],L.door,tall?58:36)
-    else label(notice?.text??status[p],hint.cx,hint.cy+(tall?24:18),tall?66:50,ink,hint.w)
+    else if(task.total)taskHeader(L,task,notice?.text??task.text,t)
+    else if(task.hint){
+      const size=tall?58:39
+      label(status[p],hint.cx,hint.y+(tall?10:20)+size*.34,size,ink,hint.w)
+      tip(L,task.hint)
+    }
+    else label(task.text??status[p],hint.cx,hint.cy+(tall?24:18),tall?66:50,ink,hint.w)
     ctx.save()
     ctx.translate(0,jam?-jump*(5+bar*1.8):0)
     still(intro?'空板':'板',b.x,b.y,b.w,b.h,c=>{
@@ -2058,23 +2175,29 @@ function draw(){
       const {cx:x,cy:y,w:size,h:high}=slots[i],a=g.slots[i],here=i===n,own=you&&g.yours.includes(i)
       const mine=solo>=0&&a===solo,lit=open||done||jam
       const marked=notice?.slot===i,age=marked?t-notice.t:0
-      const effect=marked?(notice.taken?'taken':notice.hush?'':'hit'):''
+      const effect=marked?(notice.taken?'taken':notice.drop?'hit':''):''
       if(marked){
         ctx.save()
-        if(effect==='hit')ctx.translate(0,-7*Math.sin(Math.PI*Math.min(1,age/.19)))
-        else ctx.translate(5*Math.sin(4*Math.PI*Math.min(1,age/.38)),0)
+        if(notice.repeat)ctx.translate(3*Math.sin(4*Math.PI*age/.2)*(1-age/.2),0)
+        else if(!notice.drop)ctx.translate(5*Math.sin(4*Math.PI*Math.min(1,age/.38)),0)
       }
-      const edge=effect||(here?'here':mine?'solo':own?'own':lit?'lit':'')
-      const fill=effect||(mine?(round.hits.has(i)?'hit':'solo'):here?'here':own?'own':lit?'lit':'')
+      // 听的时候只有出声的格子亮。空格、睡着的宝宝只有小圆点走过，不然像是踩到了。
+      const highlight=here&&(placing?turn:a>=0||a===-2&&awake)
+      const edge=effect||(highlight?'here':mine?'solo':own?'own':lit?'lit':'')
+      const fill=effect||(mine?(round.hits.has(i)?'hit':'solo'):highlight?'here':own?'own':lit?'lit':'')
       still('窗'+tall+edge+'/'+fill,x-size/2-2,y-high/2-2,size+4,high+4,c=>pane(c,size/2+2,high/2+2,size,high,edge,fill))
       // 扫到的那一格轻轻弹一下，跟拍子一起走。
       const hop=here?Math.sin(Math.PI*Math.max(0,Math.min(1,sweep-Math.round(sweep)+.5))):0
-      if(a>=0||own){
-        const ghost=a<0,item=ghost?4:a
-        if(ghost)ctx.globalAlpha=.52
-        else shadow(ctx,x,y+size*.34,size*.36,size*.07,.22)
-        prop(ctx,S,item,x,y+(item===4?2:0)-hop*2,(item===4?w/133:w/68)*(ghost?.87+.1*jump:1+.14*hop))
-        if(ghost)ctx.globalAlpha=1
+      // 第一局里，能放的格子一直有箭头，不能放的一直没有。中途收掉，人会以为变了规则。
+      if(here&&turn&&firstGame)arrow(ctx,x,y,size,progress)
+      if(a>=0){
+        const drop=drops[i],elapsed=drop?t-drop.t:Infinity
+        const scale=(a===4?w/133:w/68)*(1+.14*hop),cy=y+(a===4?2:0)-hop*2
+        shadow(ctx,x,y+size*.34,size*.36,size*.07,.22)
+        if(elapsed<.22){
+          const from=handPose(L,S,a,drop.pointer,drop.progress,false)
+          landing(ctx,S,a,x,cy,scale,from,elapsed)
+        }else prop(ctx,S,a,x,cy,scale)
       }else if(a===-2){
         // 窗太小，床放不下：只露宝宝的大头，是睡是醒才看得清。整张床在地下室。
         const s=size/52
@@ -2090,7 +2213,7 @@ function draw(){
         slotMark(ctx,x,y,size,notice,age)
         ctx.restore()
       }
-      if(here)slab(ctx,x-7,y-high/2-17,14,14,7,['#ff9c88','#ee5f49'])
+      if(here&&!placing)slab(ctx,x-7,y-high/2-17,14,14,7,['#ff9c88','#ee5f49'])
     }
     ctx.restore()
   }
@@ -2231,10 +2354,38 @@ function draw(){
       prop(ctx,S,i,tip-48*Math.sin(angle)*scale,9+48*Math.cos(angle)*scale,scale,angle)
       for(let k=-2;k<=2;k++)ball(ctx,tip+k*14,14+(t-flash.t)*(76+19*k),3.2,'#c9965a')
     }else if(!leaving&&!(me&&p==='door')&&!(i===0&&t>=g?.end)&&!(baby&&!smile)){
-      drawProp(lift,activeTurn&&(turn||you&&g.yours.includes(n)))
+      drawProp(lift,activeTurn&&turn)
     }
     if(leaving)ctx.restore()
+    // 第一次玩的人不知道自己是哪一位。敲下第一下，看见谁动就知道了，牌子马上收起，不挡扫帚。
+    const known=g?.taps.length?ease((t-g.taps[0])/.12):0
+    if(me&&firstGame&&known<1){
+      ctx.save()
+      ctx.globalAlpha=1-known
+      youTag(ctx,words.me,px,cy,s,reduced.matches?0:2*Math.sin(clock*5))
+      ctx.restore()
+    }
     if(icons)progressIcons(i,step)
+  }
+  function heldProp(){
+    const who=g.current,slot=L.slots[n],w=slot.w
+    const age=lastDrop?.who===who?t-lastDrop.t:Infinity
+    if(age<.15||lastDrop?.pointer===stepIndex)return
+    const returning=lastDrop?.pointer===stepIndex-1||age<.24
+    const u=returning?Math.min(progress,(age-.15)/g.clock.step):progress
+    const hand=handPose(L,S,who,stepIndex,u,!turn,returning)
+    const start=you?g.you:g.unlock||g.start
+    const flight=g.count?1:ease((t-start)/.45)
+    const r=rooms[who],s=roomScale
+    const sx=r.cx+55*s*r.scale
+    const sy=r.y+(r.height-span(13,19)-(who===4?48:4+propHeight(S,who)*1.29/2)*s)*r.scale
+    const x=sx+(hand.x-sx)*flight
+    const y=hand.y+(sy-hand.y)*(1-flight)**2
+    ctx.save()
+    ctx.globalAlpha=1-(1-hand.alpha)*flight
+    shadow(ctx,x,slot.y+w*.1,w*.45,w*.09,.44*flight)
+    prop(ctx,S,who,x,y,hand.scale,hand.tilt)
+    ctx.restore()
   }
   function basement(){
     const {nursery,rooms}=L,h=nursery.height,feet=h-span(13,19)
@@ -2268,8 +2419,9 @@ function draw(){
     if(baby){
       const won=g.stars[1],text=words.stars[1]+(won?' ✓':' ×')
       if(tall){
-        star(ctx,W/2-186,L.floor+76,37,won)
-        label(text,W/2+54,L.floor+93,48,ink,370)
+        const y=L.floor+Math.min(76,(H-L.floor)/2+6)
+        star(ctx,W/2-162,y,24,won)
+        label(text,W/2+42,y+12,36,ink,320)
       }else{
         enter(nursery)
         star(ctx,208,h*.35,24,won)
@@ -2282,7 +2434,7 @@ function draw(){
     // 缓存边缘多留几像素，缩放和整像素对齐时也能铺到底。
     const grass=H-L.floor
     still('草',(W-width)/2-4,L.floor-8,width+8,grass+12,c=>lawn(c,0,8,width+8,grass+4))
-    header() // 竖屏标题下的三颗星画在草地上。
+    header()
     if(bar>=4&&!reduced.matches)ctx.translate(3*sway,0)
     for(const i of [0,1,2,3]){
       enter(rooms[i])
@@ -2329,6 +2481,7 @@ function draw(){
     prop(ctx,S,0,0,0,span(1.1,1.55))
   }
   ctx.restore()
+  if(placing)heldProp()
   if(bar>=3)party(ctx,L,ride,faces)
   ctx.restore()
   if(pull){
