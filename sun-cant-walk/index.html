@@ -21,7 +21,8 @@ button{position:absolute;transform:translate(-50%,-50%);top:var(--bar);width:44p
   display:grid;place-items:center;border-radius:50%;background:#141831a6;color:inherit;
   border:1px solid #ffe4a947;font:600 15px system-ui;cursor:pointer}
 button[hidden]{display:none}
-button:active,button:hover{background:#4c4157}
+button:disabled{opacity:.35;cursor:default}
+button:enabled:active,button:enabled:hover{background:#4c4157}
 button:focus-visible{outline:3px solid #fff1a2;outline-offset:2px}
 svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
 #sound[aria-pressed=true] .waves,#sound[aria-pressed=false] .cross{display:none}
@@ -29,7 +30,7 @@ svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.8;fill:none;stroke
  box-shadow:0 5px 0 #bb7660,0 10px 22px #772e2444;font-size:17px}
 #again:active{box-shadow:none}
 </style>
-<canvas aria-label="Drag the lamp to make a shadow bridge."></canvas>
+<canvas tabindex="0" aria-label="Drag the lamp to make a shadow bridge."></canvas>
 <button id="language" aria-label="Switch to Chinese">中</button>
 <button id="sound" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">
 <path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M15 8q4 4 0 8M18 5q7 7 0 14"/>
@@ -270,7 +271,7 @@ const game = (() => {
 const words={
   title:["The Sun Can't Walk Yet","太阳还不会走"],
   chapter:["CHAPTER ZERO","第零章"],
-  play:["Drag anywhere. Let the shadows cover the water.","在任意地方拖灯，让影子盖住水面。"],
+  play:["Drag anywhere or use the arrow keys. Hold Shift for small steps.","在哪儿拖都行，也能用方向键挪灯。按住上档键就能小步挪。"],
   language:["Switch to Chinese","切换到英语"],
   mute:["Mute","静音"],unmute:["Sound on","打开声音"],retry:["Try this crossing again","重玩本关"],
   sky:["Chapter One: The Sky","第一章：天空"],again:["Play again","再玩一次"],
@@ -278,13 +279,13 @@ const words={
   name3:["Tooth by Tooth","一步一齿"],name4:["A Key for Tea","漏光的杯子"],
   name5:["Sleepy Steps","门下接力"],name6:["Before Dawn","天亮以前"],
   story1:["The sun can’t walk yet.","太阳还不会走。"],
-  story2:["I’m up! Oops. I’m up again!","我站起来啦！哎哟……再来！"],
+  story2:["Bridge one gap at a time.","咱们一段一段过。"],
   story3:["I can take two steps in a row.","我能连走两步啦。"],
   story4:["I’m getting the hang of it.","我找到走路的窍门了。"],
   story5:["I’ll wait on one foot in the ring.","我会在圈里单脚等你。"],
-  story6:["Watch me walk on my own.","看，我自己走。"],
+  story6:["Three rings to cross!","前面有三个圈！"],
   clue1:["Let the shadow cover the water.","让影子盖住水面。"],
-  clue2:["A little light can move a boat.","灯一动，船影就走。"],
+  clue2:["Move the lamp. The shadow swings.","灯一动，船影就跟着摆。"],
   clue3:["Let the teeth touch the water.","让梳齿的影子碰到水。"],
   clue4:["Fill the gap with the key.","借把钥匙补上吧。"],
   clue5:["One post for each little foot.","两根门柱，各送一程。"],
@@ -292,19 +293,28 @@ const words={
   next2:["I didn’t fall that time!","这一步没摔！"],
   next3:["I know that tooth!","这颗梳齿，我认得！"],
   next4:["My feet know what to do.","我的小脚记住啦。"],
-  drag:["Move the lamp. Follow the arrow.","跟着下方箭头挪灯，在哪儿都能拖。"],
+  drag:["Drag anywhere to move the lamp.","在哪儿拖都行，灯跟着走。"],
+  relay:["Drag at each ring to bridge the next gap.","每到一个圈，就拖灯接下一段。"],
+  first:["Bridge this gap first.","先接我面前这段。"],
+  close:["Just a little more!","还差一点点！"],
+  gap:["Cover the bright gap with shadow.","让影子盖住发亮的缺口。"],
   uncovered:["Cover with shadow","用影子盖住这个圈"],
-  covered:["Waiting spot","等候点"],
-  waiting:["Waiting for you","等你挪灯"],
-  waitHere:["I’ll wait here—move the lamp","我在这儿等，你去挪灯，"],
-  keepShadow:["but keep my foot in shadow!","别挪走我脚下的影子！"],
-  foot:["Keep my feet in shadow.","别让影子溜出脚底。"],
-  easy:["I’m balancing…","我站稳了……"],
+  covered:["I’ll stop here","我在这儿停"],
+  waiting:["Keep dragging","接着拖灯"],
+  hold:["Hold still!","别动，我走啦！"],
+  waitHere:["Drag to bridge the gap.","拖灯接上前面那段，"],
+  keepShadow:["Keep my foot in shadow as you go!","脚下的影子也要留给我！"],
+  foot:["Keep my foot in shadow.","护住我脚下的影子。"],
+  ahead:["Bridge the gap ahead.","再接前面这段。"],
   ready:["Here I go!","我走啦！"],
   step:["One little step…","迈出一小步……"],
+  across:["Wait till I’m across!","等我上岸再挪！"],
+  slipped:["My foot lost its shadow!","脚下的影子跑啦！"],
+  next:["Next up","下一关"],
+  light:["Next time, I’ll light the way.","下次，换我照路。"],
+  preview:["COMING NEXT","下一章预告"],
   fish:["Whoa! A fish!","哇，鱼动了！"],
   ride:["Up we go!","飞起来啦！"],
-  fall:["Oops, the bridge!","呀，桥没了！"],
   back:["Back to the bank!","扑通，回岸上！"],
   home:["Almost there!","快到啦！"],
   won:["We made it!","过来啦！"],
@@ -324,12 +334,30 @@ const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')
 const quiet=()=>!!motion?.matches
 let lang=/^zh\b/i.test(window.navigator?.language||'')?'zh':'en'
 const say=key=>words[key][+(lang==='zh')]
-let s=game.start(),unit,base,W,H,dpr,topY,bottomY,press,snap
+const progressKey='xiaoyang.level'
+function resumeLevel(){
+  try{
+    const n=Number(window.sessionStorage.getItem(progressKey))
+    if(Number.isInteger(n)&&n>=1&&n<=levels.length)return n
+  }catch{} // 本地文件或隐私模式可能禁用存储
+  return 1
+}
+function remember(n){
+  try{
+    if(n>1)window.sessionStorage.setItem(progressKey,String(n))
+    else window.sessionStorage.removeItem(progressKey)
+  }catch{}
+}
+let s=game.start(resumeLevel()),unit,base,W,H,dpr,topY,bottomY,press,snap
 let wide,boardX
 const panelX=-206
 const landingTime=5000,endingTime=5500
-let now=0,waiting=0,celebrate=0,ending=null,muted=false
+let now=0,waiting=0,standing=0,celebrate=0,ending=null,muted=false
 let taughtWait=false,explainingWait=false
+let fallReason,reasonUntil=0,demo,demonstrated=false
+let awake=[],poke=-Infinity
+const keys=new Set()
+let heldMs=0,smallSteps=false
 let roomLayer,roomLevel,still,stillFor,details
 function syncLabels(){
   if(!document.documentElement)return
@@ -341,6 +369,7 @@ function syncLabels(){
   sound.setAttribute('aria-label',say(muted?'unmute':'mute'))
   sound.setAttribute('aria-pressed',String(muted))
   retry.setAttribute('aria-label',say('retry'))
+  retry.disabled=s.won
   retry.hidden=ending!==null
   again.textContent=say('again')
   again.hidden=ending===null||ending<endingTime
@@ -350,68 +379,376 @@ function setLanguage(value){
   if(value!=='en'&&value!=='zh')throw new RangeError('en | zh')
   lang=value;syncLabels();draw()
 }
-// 首次手势才创建上下文，环境声和短音效共用总音量。
-let audio,volume,noise,lastClick=-1
-const loudness=3.2
-// 连续合成，跨缓冲保留水流的滤波状态、气泡和虫鸣的相位。
+// 首次手势才创建上下文，环境声、配乐和短音效共用总音量。
+let audio,volume,noise
+const loudness=2.0,nightLevel=.025,lookAhead=.45,musicAhead=.25,maxVoices=28
+const levelBase=[0,0,1,3,8,11,15]
+// F 大调和弦表：根音留在暖区，小喇叭也听得清泛音。
+const chords=[
+  [41,48,53,57,60],[50,57,60,65],[46,53,58,62],[48,55,60,64],
+  [45,52,55,60],[43,50,53,58],[45,53,57,60],[48,55,58,64]
+]
+// 19 段影子对应的原创八音盒乐句：[和弦, [[MIDI, 拍位, 时值]...]]，每句强拍落在和弦音。
+const phrases=[
+  [0,[[72,0,2],[69,2,1]]],
+  [1,[[65,0,1.5],[67,1.5,.5],[69,2,1]]],
+  [2,[[74,0,2],[70,2,1]]],
+  [0,[[72,0,1],[69,1,1]]],
+  [4,[[76,0,1],[72,1,1]]],
+  [5,[[74,0,1],[70,1,1]]],
+  [7,[[67,0,1],[70,1,1]]],
+  [0,[[69,0,1.5],[65,1.5,1.5]]],
+  [2,[[74,0,2],[77,2,1]]],
+  [6,[[72,0,1.5],[70,1.5,.5],[69,2,1]]],
+  [5,[[70,0,1.5],[72,1.5,.5],[74,2,1]]],
+  [7,[[67,0,1.5],[69,1.5,.5],[70,2,1]]],
+  [1,[[69,0,2],[65,2,1]]],
+  [2,[[74,0,2],[70,2,1]]],
+  [3,[[67,0,2],[64,2,1]]],
+  [0,[[72,0,2],[69,2,1]]],
+  [2,[[74,0,1.5],[72,1.5,.5],[70,2,1]]],
+  [3,[[67,0,1.5],[65,1.5,.5],[64,2,1]]],
+  [0,[[65,0,1.5],[69,1.5,1],[72,2.5,1.5]]]
+]
+// 结尾完整 16 小节摇篮曲（A1 A2 B A3），奏完安静。
+const melody=[
+  [0,[[72,0,2],[69,2,1]]],[1,[[65,0,1.5],[67,1.5,.5],[69,2,1]]],
+  [2,[[74,0,2],[70,2,1]]],[3,[[67,0,2.5]]],
+  [0,[[72,0,2],[69,2,1]]],[4,[[76,0,1.5],[74,1.5,.5],[72,2,1]]],
+  [5,[[74,0,1],[70,1,1],[67,2,1]]],[0,[[69,0,2.5]]],
+  [2,[[74,0,2],[77,2,1]]],[6,[[72,0,1.5],[70,1.5,.5],[69,2,1]]],
+  [5,[[70,0,2],[74,2,1]]],[7,[[67,0,1.5],[69,1.5,.5],[70,2,1]]],
+  [0,[[72,0,2],[69,2,1]]],[2,[[74,0,1.5],[72,1.5,.5],[70,2,1]]],
+  [3,[[67,0,1.5],[65,1.5,.5],[64,2,1]]],[0,[[65,0,3.2]]]
+]
+const winMotifs=[null,
+  [[69,0,.7],[65,.7,.7],[72,1.4,1.6]],[[67,0,.7],[69,.7,.7],[65,1.4,1.8]],
+  [[74,0,.6],[70,.6,.6],[69,1.2,1.8]],[[76,0,.65],[72,.65,.65],[69,1.3,1.8]],
+  [[69,0,.85],[67,.85,.85],[65,1.7,2]],[[69,0,.4],[72,.4,.9]]
+]
+// 每关的调（up，半音）：第 4 关亮一点，第 5 关沉下去，第 6 关和结尾回到 F，像天慢慢亮。
+const levelCfg=[null,
+  {bpm:72,up:0,gain:.72,tone:10500,layers:['box']},
+  {bpm:72,up:0,gain:.80,tone:10500,layers:['box','bass']},
+  {bpm:74,up:0,gain:.88,tone:11000,layers:['box','bass','comb']},
+  {bpm:72,up:2,gain:.96,tone:11000,layers:['box','bass','comb','cup']},
+  {bpm:66,up:-3,gain:.64,tone:5200,layers:['box','bass','comb','cup']},
+  {bpm:72,up:0,gain:1.1,tone:11500,layers:['box','bass','comb','cup','warm']}
+]
+const stairNotes=[65,67,69,72,74,76]
+const hz=m=>440*2**((m-69)/12)
+const hash=n=>{const x=sin(n*12.9898+78.233)*43758.5453;return x-Math.floor(x)}
+let musicBus,musicTone,musicDuck,nextWater,night,waterAt=0,fadeEnd=Infinity
+let beatAt=0,bar=0,beatInBar=0,chordIdx=0,phraseBusyUntil=0,queue=[],voices=[]
+let nextPhrase=0,humBar=0,litBridges=new Map(),endMode=false,codaDone=false,lastPlayed=[]
+let stairEvents=[],duckUntil=0
+const hasLayer=name=>levelCfg[s.n].layers.includes(name)
+const activeVoices=t=>{voices=voices.filter(end=>end>t);return voices.length}
+function track(src,a,b){
+  voices.push(b);src.start(a);src.stop(b)
+}
+// 跨缓冲保留低通水流和远处偶尔水滴，去掉沙沙高频与虫鸣。
 function stream(){
   const rate=12000,random=Math.random
-  let low=0,water=0,dc=0,swell=.7,target=.7,change=0
-  let bubble=0,phase=0,pitch=0,drop=0
-  let insect=rate*(5+random()*6),voice=0,hz=0,echo=false
+  let low=0,water=0,dc=0,swell=.25,target=.25,change=0
+  let bubble=0,phase=0,pitch=0,drop=rate*(.3+random()*.7)
   return ()=>{
     const buffer=audio.createBuffer(1,rate*2,rate),samples=buffer.getChannelData(0)
     for(let i=0;i<samples.length;i++){
-      if(--change<=0){
-        target=.45+random()*.55
-        change=rate*(.25+random()*1.6)
-      }
-      swell+=(target-swell)*.0003
-      // 两级低通滤掉沙沙声，去掉最底下的轰鸣，再叠上短促上浮的气泡。
-      low+=.24*(random()*2-1-low)
-      water+=.18*(low-water)
-      dc+=.035*(water-dc)
+      if(--change<=0){target=.05+random()*.42;change=rate*(1.4+random()*3.2)}
+      swell+=(target-swell)*.00012
+      low+=.085*(random()*2-1-low)
+      water+=.065*(low-water)
+      dc+=.015*(water-dc)
       if(--drop<=0){
-        pitch=260+random()*510
-        bubble=.06+random()*.22
-        phase=0
-        drop=rate*(.08+random()**2*.66)
+        pitch=260+random()*320;bubble=.09+random()*.18;phase=0
+        drop=rate*(.7+random()**2*2.2)
       }
-      phase+=tau*pitch/rate
-      pitch+=.12
-      bubble*=.996
-      let v=swell*(water-dc+sin(phase)*bubble)
-      // 偶尔远处一两声，中间留长短不一的空白。
-      if(--insect<=0){
-        voice=0
-        hz=2400+random()*650
-        echo=!echo&&random()<.5
-        insect=rate*(echo ? .21+random()*.13 : 9+random()*15)
-      }
-      if(hz&&voice<.14){
-        const t=voice
-        v+=.32*sin(pi*t/.14)**2*sin(tau*(hz+430*t)*t)*(.65+.35*sin(tau*37*t))
-        voice+=1/rate
-      }
-      samples[i]=v
+      phase+=tau*pitch/rate;pitch+=.07;bubble*=.9965
+      samples[i]=swell*(water-dc)*.95+sin(phase)*bubble
     }
     return buffer
   }
 }
-let night,nextWater,waterAt=0,fadeEnd=Infinity
-const nightLevel=.02
-// 只按音频时钟提前排一小段。录像逐帧给出 currentTime，最后才真正播放。
+// 自己算 1.35 秒木房间脉冲响应，给八音盒一点短而暖的箱体共鸣。
+function roomIR(){
+  const sr=audio.sampleRate,len=Math.floor(sr*1.35),buf=audio.createBuffer(2,len,sr)
+  const taps=[.011,.023,.037,.053]
+  for(let ch=0;ch<2;ch++){
+    const d=buf.getChannelData(ch)
+    let lp=0,seed=17+ch*97
+    for(let i=0;i<len;i++){
+      seed=(seed*16807)%2147483647
+      const n=seed/1073741824-1,t=i/sr,env=Math.exp(-t*3.3)*(1-Math.exp(-t*90))
+      lp+=.45*(n-lp);d[i]=lp*env*.35
+    }
+    taps.forEach((sec,k)=>{
+      const p=Math.floor((sec+ch*.002)*sr)
+      if(p<len)d[p]+=(ch?-1:1)**k*(.3-.05*k)
+    })
+  }
+  return buf
+}
+// 音头快、低音余音长、非整数泛音和双音叉微差；留固定起伏避免机械感。
+function playVoice(kind,midi,at,gain,dur){
+  if(!audio||muted||document.hidden)return
+  const t=audio.currentTime,a=Math.max(t,at),free=maxVoices-activeVoices(a)-2
+  if(free<1)return
+  const seed=midi*7+Math.round(at*13)
+  const box=kind==='box'||kind==='hum'
+  const v=gain*(.82+.36*hash(seed)),f=hz(midi),drift=(hash(seed+3)-.5)*3.4+(box?(hash(midi*3.7)-.5)*12:0)
+  const bus=audio.createGain()
+  const pan=audio.createStereoPanner?.()
+  if(pan){pan.pan.value=box||kind==='cup'?-.42+.84*sat((midi-58)/22):0;bus.connect(pan);pan.connect(musicBus)}
+  else bus.connect(musicBus)
+  bus.gain.setValueAtTime(1,a)
+  function tone(freq,level,decay,type='sine',detune=0,attack=.006){
+    if(activeVoices(a)>=maxVoices-1)return
+    const o=audio.createOscillator(),g=audio.createGain(),b=a+decay
+    o.type=type;o.frequency.setValueAtTime(freq,a)
+    if(o.detune)o.detune.setValueAtTime(detune,a)
+    g.gain.setValueAtTime(0,a)
+    g.gain.linearRampToValueAtTime(level,a+attack)
+    g.gain.exponentialRampToValueAtTime(.0001,b)
+    o.connect(g);g.connect(bus)
+    track(o,a,b)
+  }
+  function pluck(level){
+    if(activeVoices(a)>=maxVoices-1)return
+    const src=audio.createBufferSource(),bp=audio.createBiquadFilter(),g=audio.createGain(),b=a+.03
+    src.buffer=noise;bp.type='bandpass';bp.frequency.value=4200;bp.Q.value=.8
+    g.gain.setValueAtTime(level,a);g.gain.exponentialRampToValueAtTime(.0001,b)
+    src.connect(bp);bp.connect(g);g.connect(bus)
+    track(src,a,b)
+  }
+  if(box){
+    // 梳齿是一头夹住的钢片：响在谱子上面一个八度，第二个振动在 6.27 倍，先有拨开它的一声“嗒”。
+    // 六种音色请四位没听过的盲选，都选这种（音乐/音色擂台.mjs）。
+    const h=f*2,tail=dur??1.9*2**((72-midi)/24)
+    pluck(v*.5)
+    tone(h,v*.5,tail,'sine',drift-1.6,.0015)
+    if(free>=3&&kind==='box')tone(h,v*.27,tail*.84,'sine',drift+1.6,.002)
+    if(free>=4)tone(h*6.27,v*.085,.16,'sine',drift,.001)
+  }else if(kind==='bass'){
+    const tail=dur??2.6
+    tone(f,v*.64,tail,'sine',drift-1.6,.012)
+    if(free>=2)tone(f*2.004,v*.2,tail*.62,'triangle',drift+2,.01)
+  }else if(kind==='comb'){
+    const tail=dur??.22
+    tone(f,v*.68,tail,'triangle',drift,.002)
+    if(free>=2)tone(f*2.76,v*.24,.065,'sine',drift,.0015)
+  }else if(kind==='cup'){
+    const tail=dur??.78
+    tone(f,v*.6,tail,'sine',drift,.003)
+    if(free>=2)tone(f*2.58,v*.25,tail*.44,'sine',drift+4,.002)
+  }else if(kind==='warm'){
+    const tail=dur??3.1
+    tone(f,v*.65,tail,'sine',drift-2.5,.45)
+    if(free>=2)tone(f*2,v*.16,tail*.85,'sine',drift+2.5,.55)
+  }
+}
+function pushNote(kind,midi,at,gain,dur,chord){
+  if(codaDone&&endMode)return
+  queue.push({kind,midi:midi+(endMode?0:levelCfg[s.n].up),at,gain,dur,chord})
+  queue.sort((x,y)=>x.at-y.at)
+}
+function nextGrid(t){
+  const beat=60/levelCfg[s.n].bpm,half=beat/2,phase=t-beatAt
+  const n=Math.ceil(phase/half),cand=beatAt+n*half
+  if(cand-t<=.35)return Math.max(t,cand)
+  return t+.012
+}
+function enqueuePhrase(idx,baseAt,scale=1,record=true){
+  const [cIdx,notes]=phrases[idx],beat=60/levelCfg[s.n].bpm
+  const g=levelCfg[s.n].gain*scale
+  chordIdx=cIdx
+  if(record)lastPlayed.push(idx)
+  let end=baseAt
+  for(const [k,[m,off,d]] of notes.entries()){
+    const micro=(hash(idx*19+k)-.5)*.012
+    const at=Math.max(baseAt,baseAt+off*beat+micro)
+    const accent=off===0?1.08:.9
+    pushNote('box',m,at,g*.36*accent,undefined,k===0?cIdx:undefined)
+    if(k===0&&hasLayer('bass'))pushNote('bass',chords[cIdx][0],at,g*.16,2.45)
+    end=Math.max(end,at+d*beat)
+  }
+  phraseBusyUntil=Math.max(phraseBusyUntil,end)
+  return end
+}
 function scheduleNight(){
   if(!audio||muted||document.hidden)return
   const t=audio.currentTime
   waterAt=Math.max(waterAt,t)
-  if(waterAt<Math.min(t+.45,fadeEnd)){
+  if(waterAt<Math.min(t+lookAhead,fadeEnd)){
     const src=audio.createBufferSource()
     src.buffer=nextWater()
     src.connect(night)
-    src.start(waterAt)
+    track(src,waterAt,waterAt+src.buffer.duration)
     waterAt+=src.buffer.duration
   }
+}
+// 走过的每一步都留在曲子里：等人的时候，八音盒把接通过的乐句从头轻轻念一遍，越往后越长。
+// 念完一遍歇一小节，下一遍换到低八度。
+function hum(beat,gain){
+  const n=nextPhrase
+  if(s.n<2||!n)return
+  const k=humBar%(n+1),low=Math.floor(humBar++/(n+1))%2
+  if(k===n)return
+  const [c,notes]=phrases[k]
+  chordIdx=c
+  for(const [m,off] of notes)
+    pushNote('hum',low?m-12:m,beatAt+off*beat+(hash(k*31+off)-.5)*.02,gain*(low?.24:.2)*(off?.85:1))
+}
+const hush=()=>{queue=queue.filter(q=>q.kind!=='hum')}
+function scheduleAccomp(t){
+  if(endMode)return
+  const cfg=levelCfg[s.n],beat=60/cfg.bpm
+  // 从后台回来或刚开局时直接跟上时钟，不补响一堆旧拍子。
+  if(beatAt<t-.06){
+    beatAt=t
+    bar=Math.floor(t/(beat*3))
+    beatInBar=0
+  }
+  while(beatAt<=t+musicAhead){
+    const busy=beatAt<phraseBusyUntil-.08,g=cfg.gain*(busy?.68:1)
+    if(!beatInBar&&!busy)hum(beat,cfg.gain)
+    const ch=chords[chordIdx]
+    if(beatInBar===0){
+      if(!hasLayer('bass')&&!busy&&bar%2===0)pushNote('box',ch[bar%4===0?2:3],beatAt,g*.13,1.7)
+      if(hasLayer('bass')&&!busy)pushNote('bass',ch[bar%2?1:0],beatAt,g*.16,2.45)
+      if(hasLayer('warm')&&bar%2===0){
+        for(const m of ch.slice(2,5))pushNote('warm',m,beatAt,g*.095,beat*5.6)
+      }
+    }else if(beatInBar===1){
+      if(hasLayer('comb')&&(!busy||s.n===3))
+        pushNote('comb',ch[2+(bar%2)]+12,beatAt,g*(s.n===5?.08:.15),.2)
+    }else{
+      if(hasLayer('comb')&&bar%2===0&&s.n!==5)
+        pushNote('comb',ch[1+(bar%2)]+12,beatAt,g*.13,.19)
+      if(hasLayer('cup')&&((s.n===5&&bar%4===3)||(s.n!==5&&bar%2===1)))
+        pushNote('cup',Math.min(86,ch[2]+12),beatAt,g*(s.n===5?.075:.12),.78)
+    }
+    if(++beatInBar===3){beatInBar=0;bar++}
+    beatAt+=beat
+  }
+}
+function scheduleMusic(){
+  if(!audio||muted||document.hidden)return
+  const t=audio.currentTime
+  activeVoices(t)
+  if(duckUntil&&t>=duckUntil)duckUntil=0
+  scheduleAccomp(t)
+  let i=0
+  while(i<queue.length&&queue[i].at<=t+musicAhead){
+    const item=queue[i++]
+    if(item.at<t-.05)continue
+    if(item.chord!==undefined)chordIdx=item.chord
+    playVoice(item.kind,item.midi,item.at,item.gain,item.dur)
+  }
+  if(i)queue.splice(0,i)
+  if(endMode&&!codaDone&&!queue.length&&t>phraseBusyUntil+1)codaDone=true
+}
+function scheduleAudio(){scheduleNight();scheduleMusic()}
+function musicLoad(n,sameLevel){
+  if(!audio)return
+  const t=audio.currentTime
+  // 清空旧关卡未响的结尾事件，保留当前余音与拍子不中断。
+  if(endMode||sameLevel)queue=[]
+  endMode=codaDone=false
+  litBridges=new Map()
+  nextPhrase=levelBase[n];humBar=0
+  phraseBusyUntil=Math.min(phraseBusyUntil,t+.1)
+  duckUntil=0
+  if(musicTone){
+    musicTone.frequency.setTargetAtTime(levelCfg[n].tone,t,.35)
+    musicDuck.gain.setTargetAtTime(1,t,.2)
+  }
+}
+function musicJoin(gap){
+  if(!audio||muted||document.hidden||endMode)return
+  const t=audio.currentTime,beat=60/levelCfg[s.n].bpm
+  if(litBridges.has(gap)){
+    const prev=litBridges.get(gap)
+    if(t-prev.at>2.2){
+      litBridges.set(gap,{idx:prev.idx,at:t})
+      hush()
+      enqueuePhrase(prev.idx,nextGrid(t),.72,false)
+      scheduleMusic()
+    }
+    return
+  }
+  const idx=Math.min(phrases.length-1,nextPhrase++)
+  hush();humBar=0
+  litBridges.set(gap,{idx,at:t})
+  let at=nextGrid(t)
+  // 第 3 关同时接通两段时，第二句顺延留出呼吸不挤在一起。
+  if(at<phraseBusyUntil-.12)at=Math.max(at,phraseBusyUntil+beat*.45)
+  enqueuePhrase(idx,at,1,true)
+  scheduleMusic()
+}
+function musicWin(){
+  if(!audio||muted||document.hidden||endMode)return
+  const t=audio.currentTime,notes=winMotifs[s.n],beat=60/levelCfg[s.n].bpm
+  const baseAt=t+.02,g=levelCfg[s.n].gain
+  hush()
+  for(const [m,off,d] of notes)pushNote('box',m,baseAt+off*beat,g*.3,d*beat)
+  if(s.n<6)pushNote('bass',41,baseAt,g*.2,2.4)
+  phraseBusyUntil=Math.max(phraseBusyUntil,baseAt+2.4*beat)
+  scheduleMusic()
+}
+function musicEnding(){
+  if(!audio||muted||document.hidden)return
+  const t=audio.currentTime
+  endMode=true;codaDone=false;queue=[];stairEvents=[]
+  musicTone.frequency.setTargetAtTime(9500,t,.25)
+  musicDuck.gain.setTargetAtTime(1,t,.15)
+  // 熄灯只留两声纤细轻音，1.2 秒太阳亮起打开暖和声。
+  pushNote('box',72,t+.05,.22,2.1)
+  pushNote('box',69,t+.52,.18,2.2)
+  for(const [k,m] of [41,48,53,57,67].entries())
+    pushNote('warm',m,t+1.2+k*.05,k<2?.16:.115,4.1)
+  // 影子台阶在 2.78 秒起每 185 毫秒升一级，各踩上行旋律音并轻带瓷杯泛音。
+  stairNotes.forEach((m,i)=>{
+    const at=t+2.78+i*.185
+    stairEvents.push({i,midi:m,at})
+    pushNote('box',m,at,.25+i*.032,1.7+i*.14)
+    pushNote('cup',m+12,at+.01,.038+i*.012,.78)
+  })
+  // 5.0 秒标题落地：暖而宽的主和弦轻拂展开。
+  const titleAt=t+landingTime/1000
+  const chord=[[41,.28,5.1,'bass'],[48,.22,4.8,'bass'],[57,.18,4.4,'warm'],
+    [65,.24,4.2,'box'],[69,.24,4.3,'box'],[72,.26,4.5,'box'],[77,.34,5.2,'box'],[81,.11,3.6,'cup']]
+  chord.forEach(([m,g,d,k],i)=>pushNote(k,m,titleAt+i*.028,g,d))
+  // 留一拍余韵，再把整首 16 小节摇篮曲轻奏一遍后收住。
+  const beat=60/70
+  let cursor=titleAt+2.7
+  melody.forEach(([cIdx,notes],bi)=>{
+    const ch=chords[cIdx],barAt=cursor+bi*beat*3
+    const slow=bi>=14?1.08:1
+    pushNote('bass',ch[0],barAt,.13,2.6)
+    if(bi>=8&&bi%2===0)for(const m of ch.slice(2,5))pushNote('warm',m,barAt,.052,beat*5.2)
+    notes.forEach(([m,off,d],k)=>{
+      const at=barAt+off*beat*slow
+      pushNote('box',m,at,bi>=14?.21:.25,bi===15?4.0:Math.max(1.3,d*beat*1.15))
+      if(k===0&&bi>=4&&bi<14)pushNote('comb',ch[2]+12,barAt+beat,.08,.2)
+      if(k===0&&bi>=8&&bi<=11)pushNote('cup',Math.min(86,ch[2]+12),barAt+beat*2,.065,.78)
+    })
+  })
+  const finalAt=cursor+16*beat*3+beat*.25
+  for(const [i,m] of [41,53,57,65,77].entries())pushNote(i?'box':'bass',m,finalAt+i*.035,i===4?.11:i?.14:.14,4.6)
+  phraseBusyUntil=finalAt+3.5
+  scheduleMusic()
+}
+function duckMusic(){
+  if(!audio||muted||document.hidden||endMode)return
+  const t=audio.currentTime,target=levelCfg[s.n].tone
+  duckUntil=t+1.1
+  musicTone.frequency.cancelScheduledValues?.(t)
+  musicTone.frequency.setTargetAtTime(340,t,.04)
+  musicTone.frequency.setTargetAtTime(target,t+.3,.38)
+  musicDuck.gain.cancelScheduledValues?.(t)
+  musicDuck.gain.setTargetAtTime(.22,t,.08)
+  musicDuck.gain.setTargetAtTime(1,t+.3,.38)
 }
 function unlock(){
   const Audio=window.AudioContext||window.webkitAudioContext
@@ -419,38 +756,54 @@ function unlock(){
   if(!audio){
     audio=new Audio()
     volume=audio.createGain();volume.gain.value=loudness
-    // 总音量开得大，落水的尖峰先压一压再出声，不破音。
+    // 总音量留出动态余量再经软限幅，兼顾手机外放、层次与不破音。
     const limiter=audio.createDynamicsCompressor()
-    limiter.threshold.value=-20;limiter.knee.value=12;limiter.ratio.value=6
-    limiter.attack.value=.003;limiter.release.value=.16
+    limiter.threshold.value=-12;limiter.knee.value=8;limiter.ratio.value=4
+    limiter.attack.value=.002;limiter.release.value=.14
     volume.connect(limiter);limiter.connect(audio.destination)
     noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.45),audio.sampleRate)
     const samples=noise.getChannelData(0)
     for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
-    night=audio.createGain();night.connect(volume)
-    night.gain.value=0
+    night=audio.createGain();night.connect(volume);night.gain.value=0
+    musicBus=audio.createGain();musicBus.gain.value=.63
+    musicTone=audio.createBiquadFilter()
+    musicTone.type='lowpass';musicTone.frequency.value=levelCfg[s.n].tone;musicTone.Q.value=.55
+    musicDuck=audio.createGain();musicDuck.gain.value=1
+    musicBus.connect(musicTone);musicTone.connect(musicDuck);musicDuck.connect(volume)
+    if(audio.createConvolver){
+      const rev=audio.createConvolver(),wet=audio.createGain()
+      rev.buffer=roomIR();wet.gain.value=.3
+      musicBus.connect(rev);rev.connect(wet);wet.connect(musicTone)
+    }
     nextWater=stream()
+    beatAt=audio.currentTime;nextPhrase=levelBase[s.n]
     if(ending===null)night.gain.setTargetAtTime(nightLevel,audio.currentTime,.55)
-    else fadeEnd=0
+    else{fadeEnd=0;musicEnding()}
   }
   if(audio.state!=='running'&&audio.state!=='closed')audio.resume?.()?.catch(()=>{})
-  scheduleNight()
+  scheduleAudio()
 }
 function restoreSound(){
   if(!audio)return
   if(document.hidden&&audio.state==='running')audio.suspend?.()?.catch(()=>{})
-  if(!muted&&!document.hidden)unlock()
+  if(!muted&&!document.hidden){
+    // 回前台丢弃过期音符，避免瞬间补响。
+    const t=audio.currentTime
+    queue=queue.filter(n=>n.at>=t-.05)
+    if(beatAt<t-.06)beatAt=t
+    unlock()
+  }
   volume.gain.setTargetAtTime(muted||document.hidden?0:loudness,audio.currentTime,.01)
 }
 document.addEventListener?.('visibilitychange',restoreSound)
 window.addEventListener('pageshow',restoreSound)
-function effect(kind){
+function effect(kind,gap){
   if(!audio||muted||document.hidden)return
   const t=audio.currentTime
-  function hit(freq,level,duration,delay=0,water=false){
+  function hit(freq,level,duration,delay=0,water=false,endMul=.96){
     const a=t+delay,b=a+duration,env=audio.createGain()
     env.gain.setValueAtTime(0,a)
-    env.gain.linearRampToValueAtTime(level,a+.008)
+    env.gain.linearRampToValueAtTime(level,a+(water?.024:.008))
     env.gain.exponentialRampToValueAtTime(.0001,b)
     env.connect(volume)
     const src=water?audio.createBufferSource():audio.createOscillator()
@@ -462,18 +815,24 @@ function effect(kind){
       src.connect(filter);filter.connect(env)
     }else{
       src.frequency.setValueAtTime(freq,a)
-      src.frequency.exponentialRampToValueAtTime(freq*(kind==='splash'?1.85:.96),b)
+      src.frequency.exponentialRampToValueAtTime(freq*endMul,b)
       src.connect(env)
     }
-    src.start(a);src.stop(b)
+    track(src,a,b)
   }
-  if(kind==='drag')hit(960,.13,.085,0,true)
-  if(kind==='join'&&t-lastClick>.24){hit(785,.23,.36);lastClick=t}
+  // 按下和拖灯改成很轻的木头与绒布声，不抢音乐。
+  if(kind==='drag'){hit(196,.022,.075,0,false,.8);hit(420,.01,.06,0,true)}
+  if(kind==='join')musicJoin(gap??s.i)
   if(kind==='splash'){
-    hit(2900,.48,.43,0,true);hit(480,.15,.1,.04);hit(690,.1,.11,.15)
+    // 起音太猛、音太高，光听像爆音：换成闷闷的“扑通”，再冒三个泡。
+    hit(780,.34,.5,0,true);hit(150,.16,.17,.01,false,.55)
+    for(const [f,d] of [[310,.13],[420,.22],[560,.3]])hit(f,.05,.08,d,false,1.5)
+    duckMusic()
   }
-  // 几颗玻璃珠碰撞的声音
-  if(kind==='win')for(const [hz,delay] of [[1340,0],[2110,.036],[1675,.105]])hit(hz,.12,.31,delay)
+  if(kind==='leap'){
+    hit(2200,.14,.28,0,true);playVoice('cup',77,t+.05,.1,.75);playVoice('cup',84,t+.16,.08,.85)
+  }
+  if(kind==='win')musicWin()
 }
 function paint(color,edge,lw=1){
   if(color){c.fillStyle=color;c.fill()}
@@ -540,7 +899,7 @@ function resize(){
   dpr=Math.min(devicePixelRatio,2)
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
   // 木板从 -360 到 90，底影延至 100。左右给旁白和棋盘共留 740 单位。
-  wide=w>=960&&h>=680&&w>=1.3*h
+  wide=w>=960&&w>=1.3*h
   unit=wide?Math.min(w/740,h/480):game.scale(w,h)
   W=w/unit;H=h/unit
   boardX=wide?156:0
@@ -677,8 +1036,9 @@ function lightAndShadows(){
   for(const p of s.shadows)path(p.map(([u,v])=>[u,v*D]),'#24203e')
   c.restore()
 }
+// 轻点只挪动画里的台灯，投影、吸附和过桥判定仍用真实灯位。
 function lamp(power=1){
-  const {x,z}=s.lamp
+  const {x,z}=demoPosition()
   c.save();c.translate(x,z*D-72)
   oval(0,76,27,9,'#45243865')
   oval(0,73,23,8,ink);oval(0,70,22,8,'#3d5260','#ffcb75',1.5)
@@ -881,11 +1241,6 @@ function pool(a,b){
   polygons(s.shadows);c.clip()
   box(a,-20,b-a,42,0,'#2e284e')
   box(a,-lane,b-a,2*lane,0,grad(-lane,2*lane,...sea.shadow))
-  for(const sign of [-1,1]){
-    const y=sign*lane
-    box(a,y-2,b-a,4,0,'#97eff444')
-    line([[a,y],[b,y]],'#bcfbff',1.5)
-  }
   c.restore();c.restore()
 }
 function dock(){
@@ -914,29 +1269,29 @@ function scene(){
     room()
     c=main;roomLevel=s.n
   }
-  if(!still||stillFor!==s.shadows){
+  if(!still||stillFor!==s.shadows||demo){
     if(still){c=still.getContext('2d');setup(c);copyLayer(roomLayer)}
     c.save();c.translate(boardX,0)
     lightAndShadows();lamp()
     if(ending===null)objects()
     dock()
     c.restore()
-    c=main;stillFor=s.shadows
+    c=main;stillFor=demo?null:s.shadows
   }
   if(still)copyLayer(still)
 }
-// 找到漏光面积最大的一块。细缝上也留一个可见的浪尖。
+// 太阳看向眼前漏光面积最大的那块。
 function wetSpot(missing){
   let largest=0,spot
   for(const poly of missing){
-    let area=0,x=0,y=0,p=poly.at(-1)
+    let area=0,x=0,p=poly.at(-1)
     for(const q of poly){
       const k=p[0]*q[1]-p[1]*q[0]
-      area+=k;x+=(p[0]+q[0])*k;y+=(p[1]+q[1])*k;p=q
+      area+=k;x+=(p[0]+q[0])*k;p=q
     }
     if(Math.abs(area)>largest){
       largest=Math.abs(area)
-      spot={x:x/(3*area),y:D*y/(3*area),small:largest<120}
+      spot={x:x/(3*area)}
     }
   }
   return spot
@@ -949,7 +1304,8 @@ function inspect(){
     s.bridges[s.i].ok&&!safe(g.a-3,g.b+3))
   // 只看交接处左右各 5，与换灯时的支撑范围一致。整段桥可能还没搭好。
   const stops=s.gaps.map(({joint,left})=>joint&&safe(left-5,left+5))
-  details={source:s.shadows,i:s.i,tight,stops,spots:s.bridges.map(b=>wetSpot(b.missing))}
+  details={source:s.shadows,i:s.i,tight,stops,spot:g&&wetSpot(s.bridges[s.i].missing),
+    marks:g?gapMarks(s.bridges[s.i].missing):[]}
 }
 function wave(x,y,r,col){
   c.beginPath();c.moveTo(x-r,y)
@@ -960,12 +1316,13 @@ function onStop(){
   const g=s.gaps[s.i]
   return !s.fall&&g?.joint&&s.x===g.left
 }
+const mint='#90ffe0'
 function waitSpot(x,state,next){
-  const held=state==='waiting',empty=state==='uncovered'
-  const rim=empty?cream:held?(details.tight?'#ff996f':gold):'#90ffe0'
+  const hold=state==='hold',held=hold||state==='waiting',empty=state==='uncovered'
+  const rim=empty?cream:held&&!hold?(details.tight?'#ff996f':gold):mint
   c.save();c.translate(x,0)
   if(held){
-    glow(0,3,24,'#ffbc46')
+    glow(0,3,24,hold?mint:'#ffbc46')
     oval(0,1,15,8,ink,rim,3)
   }else{
     c.save()
@@ -990,44 +1347,87 @@ function waitSpot(x,state,next){
     c.restore()
   }
   // 只标出太阳下一处要停的圈，第六关的三个圈也不挤在一起。
-  if(next){
-    const width=empty?142:held?118:100
-    line([[0,12],[0,30]],ink,4)
-    line([[0,12],[0,30]],rim,2)
-    box(-width/2,26,width,24,12,held?rim:ink,held?ink:rim,1.6)
-    text(say(state),0,38,14,held?ink:rim,width-14)
-  }
+  // 第 5 关头一回见到圈，牌子都挂着；第 6 关只留要紧的：别动、这个圈还没盖住。
+  if(next&&(s.n<6||hold||empty||hinting()))sign(x,state,rim)
   c.restore()
+}
+// 第 2 到 4 关没有圈，“别动”也写在棋盘上，挂在正要过的那段下面。
+const onBoard=()=>s.n>1&&s.n<5&&!s.fall&&!!s.bridges[s.i]?.ok
+// 挂在 x 下面的牌子，画之前已经挪到 x。
+function sign(x,state,rim){
+  const hold=state==='hold',held=hold||state==='waiting',empty=state==='uncovered'
+  const size=Math.max(14,13/unit),height=size+10
+  const width=(empty?10.7:held?9.3:8)*size
+  // 叫人接着拖的黄牌轻轻左右晃，叫停的绿牌一动不动。
+  const sway=state==='waiting'&&!quiet()?2.4*sin(now/150):0
+  const dx=Math.max(-158+width/2-x,Math.min(158-width/2-x,0))+sway
+  const y=30+height/2
+  line([[0,22],[0,30]],ink,4)
+  line([[0,22],[0,30]],rim,2)
+  box(dx-width/2,30,width,height,hold?5:height/2,held?rim:ink,held?ink:rim,1.6)
+  if(hold)for(const offset of [-3,3])box(dx-width/2+15+offset,y-6,3.5,12,1,ink)
+  text(say(state),dx+(hold?9:0),y,size,held?ink:rim,width-(hold?33:12))
+}
+// 把当前段漏光的多边形投到水面前沿。先放大细缝，再合并相邻标记。
+function gapMarks(missing){
+  const ranges=missing.map(poly=>{
+    const xs=poly.map(p=>p[0]),a=Math.min(...xs),b=Math.max(...xs)
+    const r=Math.max((b-a)/2,9,8/unit)
+    return [(a+b)/2-r,(a+b)/2+r]
+  }).sort((a,b)=>a[0]-b[0])
+  const marks=[]
+  for(const [a,b] of ranges){
+    const last=marks.at(-1)
+    if(last&&a<=last[1]+4)last[1]=Math.max(last[1],b)
+    else marks.push([a,b])
+  }
+  return marks
+}
+// 该不该指路。一路都有箭头，三位看录像的嫌像做教程；全收掉，另三位又说第 5 关的圈没看懂。
+// 所以只在新规矩头一回出现时马上指：前两关，还有第一次站进圈里。别处先让人自己琢磨，
+// 在圈里站满 5 秒、拖了很久，或者摔过，再指。
+const late=()=>waiting>s.level.budget*1000/s.level.route.length
+function hinting(){
+  if(!s.gaps[s.i]||s.bridges[s.i].ok||s.fall)return false
+  return s.n<3||!!demo||!!fallReason||explainingWait||standing>5000||late()
 }
 function river(){
   const t=quiet()?0:now
-  for(let i=0;i<s.gaps.length;i++){
-    const g=s.gaps[i],a=g.left,b=g.right,x=(a+b)/2
-    const spot=details.spots[i],f=s.flash[i]/550
-    if(spot){
-      c.save();polygons(s.bridges[i].missing);c.clip()
+  if(!s.fall&&s.gaps[s.i]){
+    const i=s.i,g=s.gaps[i],a=g.left,b=g.right
+    const {missing,ok}=s.bridges[i],f=s.flash[i]/550
+    if(ok){
+      line([[a,15],[b,15]],ink,7)
+      line([[a,15],[b,15]],mint,4)
+      const edge=mix(a,b,quiet()?1:smooth((1-f)*1.8))
+      line([[a,14],[edge,14]],'#eefffb',1.4)
+      if(f&&!quiet()){
+        c.save();c.globalAlpha=f
+        box(a,-lane,edge-a,2*lane,0,'#90ffe055')
+        line([[a,-lane],[edge,-lane],[edge,lane]],cream,2.5)
+        c.restore()
+      }
+    }else{
+      c.save();polygons(missing);c.clip()
       for(let j=-1;j<=1;j++)for(let u=g.a-10;u<g.b+12;u+=24)
         wave(u+9*sin(j+u+t/770),j*5+sin(u+t/610),8,'#efffffcd')
       c.restore()
-      if(spot.small||i===s.i){
-        const k=sin(t/230+i)
-        oval(spot.x,spot.y,6+1.7*k,2.8,null,'#edffff',1.3)
-        if(spot.small)wave(spot.x,spot.y,5,'#f7ffff')
+      for(const [left,right] of details.marks){
+        const mid=(left+right)/2
+        box(left,11,right-left,9,4,'#ff6945',ink,1.7)
+        wave(mid,15.5+sin(t/240)*.6,7,'#fff9ce')
       }
     }
-    if(f>0&&s.bridges[i].ok){
-      c.save();c.globalAlpha=f
-      const r=(b-a)*.55+8
-      oval(x,0,r*(1-.7*f),8+(quiet()?0:17*(1-f)),null,cream,2.8)
-      for(let j=1;j<5;j++)star(mix(a,b,j/5),-10-(1-f)*(j%2?23:14),5,cream)
-      c.restore()
-    }
+  }
+  if(onBoard()){
+    const {left,right}=s.gaps[s.i],x=(left+right)/2
+    c.save();c.translate(x,0);sign(x,'hold',mint);c.restore()
   }
   let next=true
   for(let i=s.i;!s.fall&&i<s.gaps.length;i++){
     const g=s.gaps[i]
     if(!g.joint||s.x>g.left)continue
-    waitSpot(g.left,i===s.i?'waiting':details.stops[i]?'covered':'uncovered',next)
+    waitSpot(g.left,i===s.i?(s.bridges[i].ok?'hold':'waiting'):details.stops[i]?'covered':'uncovered',next)
     next=false
   }
 }
@@ -1044,28 +1444,19 @@ function spray(x,phase,size){
 }
 // 第一脚踩下，影子翻过银色的肚皮，再落回同一片水。木鱼始终在静态层。
 function fishRide(p){
+  if(quiet())p=.5
   const arch=4*p*(1-p),roll=smooth(p/.38)
   const lift=smooth(p/.13)*smooth((1-p)/.16)
   const bodyY=quiet()?-5*arch:-96*arch
-  const size=1.5*(.64+.41*arch),tilt=quiet()?0:(2*p-1)*.92
-  c.save();c.globalAlpha=.52*arch
+  const size=quiet()?.85:1.5*(.64+.41*arch),tilt=quiet()?0:(2*p-1)*.92
+  const x=quiet()?0:s.x
+  c.save();c.globalAlpha=quiet()?0:.52*arch
   box(-W/2-boardX,-base,W,H,0,'#100e2d');c.restore()
-  glow(s.x,bodyY,84,'#5382a9')
-  const {left,right}=s.gaps[0]
-  if(!quiet()){
-    // 水珠沿刚飞过的抛物线散开。
-    for(let i=1;i<=26;i++){
-      const q=p-i*.021
-      if(q<0)break
-      const u=mix(left,right,q)-i*.52,v=-384*q*(1-q)+i*i*.045
-      oval(u+4*sin(7*i),v,1+i%3*.4,2.4,'#b9faffbc')
-    }
-  }
-  spray(left,p*1.85,77);spray(right,(p-.87)*3,61)
+  glow(x,bodyY,84,'#5382a9')
   c.save()
   box(-178,-250,356,254,0);c.clip()
   const dive=quiet()?0:51*(1-smooth(p/.065)*smooth((1-p)/.09))
-  c.translate(s.x,bodyY+dive);c.rotate(tilt)
+  c.translate(x,bodyY+dive);c.rotate(tilt)
   c.scale(size,size*lift)
   const tail=quiet()?0:sin(p*5*pi)*10
   const rim='#a2f6ff'
@@ -1090,7 +1481,182 @@ function fishRide(p){
   }
   path([[-2,1],[-18,-15*turn],[-4,-10*turn],[7,1]],'#345080',rim,1.3)
   c.restore()
-  return bodyY-12*size*lift/cos(tilt)
+  return quiet()?0:bodyY-12*size*lift/cos(tilt)
+}
+function face(x,y,open,mouth=0,look=0){
+  for(const k of [-1,1]){
+    const u=x+12*k
+    if(open){
+      oval(u,y,4.5,6,ink,cream,1.4)
+      oval(u+look*1.5,y-1.6,1.6,1.8,cream)
+    }else arc(u,y-3,5,.3,pi-.3,ink,2.6)
+    oval(x+21*k,y+4,3.6,2,'#ff9366')
+  }
+  if(mouth>.1){
+    oval(x,y+3,6*mouth,8*mouth,ink)
+    oval(x,y+3+4*mouth,3*mouth,2*mouth,'#ff9175')
+  }else arc(x,y+1,4,.2,pi-.2,ink,2)
+}
+function ferry(p){
+  const sail=quiet()?1:smooth(p*5)*smooth((1-p)*5)
+  const y=quiet()?0:-(16+2*sin(p*tau))*sail
+  c.save()
+  const g=s.gaps[s.i]
+  c.translate(quiet()?(g.left+g.right)/2:s.x,y)
+  c.scale(.6+.4*sail,sail)
+  const wind=quiet()?0:5*sin(p*pi)
+  line([[-18,0],[-18,-54]],ink,4)
+  path([[-18,-54],[-40,-50],[-18,-44]],'#ff7150',ink,1.6)
+  c.beginPath();c.moveTo(-18,-44)
+  c.quadraticCurveTo(-36-wind,-31,-44,-6)
+  c.quadraticCurveTo(-33,-10,-18,-6)
+  paint(grad(-44,39,cream,gold),ink,2)
+  path([[-18,-42],[-18,-7],[-27,-9]],'#e99751')
+  path([[-42,-2],[9,0],[32,-7],[17,16],[-27,16]],grad(0,16,'#435385',ink),mint,2)
+  path([[-42,-2],[-4,6],[32,-7],[-9,14]],'#699ccc',mint,1.3)
+  oval(16,5,2,2,cream)
+  line([[-45,10],[-34,10]],mint,2)
+  line([[-52,15],[-30,15]],cream,1.5)
+  c.restore()
+  return y
+}
+function chime(i,t){
+  const g=s.gaps[i],u=(g.left+g.right)/2,x=Math.round(u/30)*30
+  const col=['#ff9775',gold,mint,'#8edfff','#efafff'][i]
+  const p=quiet()?0:sat(t/760),spring=sin(p*5*pi)*(1-p)*9
+  const y=-104-spring
+  if(i===s.i&&!s.fall){
+    line([[x,-48],[u,3]],col,4)
+    box(u-9,-3+spring*.35,18,7,3,col,ink,1.5)
+  }
+  glow(x,y,21,col)
+  path([[x-7,-58],[x-4,y],[x+4,y],[x+7,-58]],grad(y,48,col,'#427385'),ink,1.3)
+  oval(x,y,4,4,col,cream,1.5)
+  if(p===1)return
+  c.save();c.translate(x-4,y-16-31*p);c.globalAlpha=1-smooth((p-.72)/.28)
+  c.rotate(-.22)
+  for(const [color,w] of [[ink,7],[col,3]]){
+    c.beginPath();c.moveTo(5,0);c.lineTo(5,-19)
+    c.bezierCurveTo(6,-15,16,-13,13,-6);paint(null,color,w)
+  }
+  oval(0,0,7,5,col,ink,2)
+  c.restore()
+}
+function tea(t){
+  const yawn=sin(pi*sat(t/950))
+  face(-32,-66,yawn<.65,yawn)
+  for(let j=-1;j<=1;j++){
+    const x=-32+j*16,y=-99,h=(j?30:43)+10*yawn,k=7*sin(t/145+j)
+    c.beginPath();c.moveTo(x,y)
+    c.bezierCurveTo(x-15+k,y-h*.5,x+14+k,y-h*.6,x,y-h)
+    paint(null,'#a0645255',6);paint(null,cream,3.5)
+  }
+  const turn=smooth((t-180)/510)
+  if(t<1150&&!s.fall){
+    c.save();c.translate(84,-70)
+    c.globalAlpha=smooth(t/150)*smooth((1150-t)/210)
+    c.rotate((turn-1)*pi)
+    path([[-18,-4],[24,-4],[24,11],[18,11],[18,4],[13,4],[13,9],[7,9],[7,4],[-18,4]],ink,gold,2)
+    oval(-20,0,11,11,ink,gold,2)
+    oval(-20,0,5,5,gold)
+    c.restore()
+  }
+  if(turn>.45){
+    c.save();c.translate(132,-70)
+    glow(0,0,24+12*turn,'#ffbe35')
+    box(-14,-19,28,38,13,ink,gold,2)
+    oval(0,-5,6,6,cream)
+    path([[-3,-4],[3,-4],[6,11],[-6,11]],cream)
+    c.restore()
+  }
+}
+function boots(p){
+  const g=s.gaps[s.i],side=s.i<2?-1:1
+  if(quiet())p=.5
+  const stride=cos(p*tau),up=6*(1-stride**2)
+  // 两只鞋交替落脚，另一只留在身后，前方的圈留空。
+  const x=mix(g.left,g.right,p),rear=stride>0?1:-1
+  c.save()
+  c.globalAlpha=smooth(p*7)*smooth((1-p)*(g.last?7:2.8))
+  for(const k of [rear,-rear]){
+    const back=Math.max(0,k*stride)
+    const u=x-29*back,v=-up-12*back
+    const rim=k<0?'#ffa276':'#91deff'
+    const leg=[[side*65+14*k,-56],[u-15,v-28],[u-11,v]]
+    line(leg,ink,13);line(leg,rim,9);line(leg,'#333059',5)
+    c.save();c.translate(u,v)
+    box(-18,-12,14,18,3,ink,rim,2)
+    box(-18,-2,28,11,5,ink,rim,2)
+    line([[-15,5],[7,5]],rim,2)
+    c.restore()
+  }
+  c.restore()
+  return -up
+}
+function beacon(n,t,cityToys){
+  const x=11,y=-145
+  function follow(i){
+    if(!cityToys)return
+    const [,u,v,k]=cityToys[i],[,a,d]=s.level.items[i]
+    c.translate(u,v);c.scale(k,k);c.translate(-a,d*D)
+  }
+  c.save();follow(1)
+  if(n===4){
+    c.save();c.translate(x,y);c.rotate(1.03*sin(t/590))
+    for(const w of [84,48,16])
+      path([[-5,0],[-w,-275],[w,-275],[5,0]],grad(-275,275,'#fffbc100','#fff8b8b0'))
+    c.restore()
+    glow(x,y,43,'#ffda4c')
+    box(x-16,y-4,32,8,4,cream)
+    oval(x+12*sin(t/590),y,5,5,'#fff')
+  }
+  if(n>=3){
+    glow(x,-121,23,gold)
+    box(x-4,-126,8,10,3,cream,ink,1.3)
+  }
+  c.restore()
+  c.save();follow(0)
+  if(n>=2){
+    glow(-46,-86,22,'#ffdb59')
+    oval(-46,-86,6,4.6,cream,ink,1.4)
+  }
+  glow(-32,-62,27,'#ffe45d')
+  box(-41,-68,18,12,2,'#fffaa6',ink,1.5)
+  line([[-32,-68],[-32,-56]],ink,1.5)
+  line([[-41,-62],[-23,-62]],ink,1.5)
+  c.restore()
+}
+function toys(){
+  const n=awake.length,g=s.gaps[s.i]
+  const crossing=g&&!s.fall&&s.x>g.left
+  const p=crossing?(s.x-g.left)/(g.right-g.left):0
+  const age=i=>quiet()?1600:now-Math.max(awake[i],poke)
+  if(s.n===5){
+    face(0,-119,!!n&&age(0)>120,0,quiet()?0:s.x/155)
+    if(crossing)return boots(p)
+  }
+  if(!n)return
+  if(s.n===2){
+    face(0,-65,age(0)>120)
+    if(crossing)return ferry(p)
+  }
+  if(s.n===3)for(let i=0;i<n;i++)chime(i,age(i))
+  if(s.n===4)tea(age(0))
+  if(s.n===6){
+    if(!quiet()&&now-poke<460)glow(-32,-62,38*sin(pi*(now-poke)/460),gold)
+    beacon(n,quiet()?480:age(n-1))
+  }
+}
+function pat(e){
+  if(!awake.length||s.n===1)return false
+  const {原点}=screenLayout(),x=(e.clientX-原点.x)/unit,y=(e.clientY-原点.y)/unit
+  const hit=s.level.items.some(([name,u,d])=>game.data.shapes[name].some(([,poly])=>{
+    const xs=poly.map(([a])=>a),ys=poly.map(([,b])=>-b*.6)
+    return x-u>=Math.min(...xs)-3&&x-u<=Math.max(...xs)+3&&
+      y+d*D>=Math.min(...ys)-3&&y+d*D<=Math.max(...ys)+3
+  }))
+  if(hit&&!quiet())poke=now
+  return hit
 }
 // 用岸上的里程排练翻滚、摔坐和起身。姿势不写回行走状态。
 function gait(n,x){
@@ -1156,7 +1722,7 @@ function littleSun(x,y,{walking,balancing,scared,asleep,happy,wet,wow,look=0,dow
   }else arc(0,3,2.6,.23,pi-.23,black,1.4)
   c.restore()
 }
-function sun(){
+function sun(ride){
   const g=s.gaps[s.i],span=s.bridges[s.i]
   const home=s.won,held=onStop()
   const walking=!home&&(!g||s.x<g.left-R||span.ok&&(!s.settle||s.x>g.left))
@@ -1181,16 +1747,9 @@ function sun(){
     littleSun(x,y,{wow:true,lean:rest*.16*sin((x-g.left)*.071)})
     return
   }
-  if(s.n===1&&s.i){
-    // 过岸以后，水花还要落下，尾鳍再留一道涟漪。
-    const edge=s.gaps[0].right,p=(x-edge)/.069
-    spray(edge,(.13+p*.115*(quiet()?1:.39)/(edge-s.gaps[0].left))*3,61)
-    const ring=sat((p-135)/670)
-    if(ring>0&&ring<1){
-      c.save();c.globalAlpha=1-ring
-      oval(edge-14,2,6+45*ring,2+9*ring,null,'#bcfbff',2.5)
-      c.restore()
-    }
+  if(ride!==undefined){
+    littleSun(x,ride,{happy:true,look:.8})
+    return
   }
   if(home){
     const p=sat(celebrate/740)
@@ -1202,7 +1761,7 @@ function sun(){
     y=-rest*(across?5:2.5)*Math.abs(cos(x*.23))*(1-(pose.sit||0))
   }else if(!held)y=rest*sin(now/410)
   if(scared&&!walking)x+=rest*1.6*sin(now/21)
-  const target=details.spots[s.i],watch=target&&waiting>3100&&!walking
+  const target=details.spot,watch=target&&waiting>3100&&!walking
   const sleepy=s.n===5&&!walking&&!home&&!scared&&now%2600>1650&&(!watch||now%2600<2110)
   const look=walking?.72:watch?Math.sign(target.x-x):Math.round(sin(now/620))
   littleSun(x,y,{...pose,walking,balancing:held,scared:scared&&(!walking||s.n<6),asleep:sleepy,
@@ -1212,25 +1771,49 @@ function currentStep(){
   let j=s.i
   return s.level.route.find(r=>(j-=r[4])<0)
 }
+function direction(){
+  const [x,z]=currentStep()
+  return Math.atan2((z-s.lamp.z)*D,x-s.lamp.x)
+}
+function demonstrate(){
+  if(demonstrated||s.fall||s.won||!currentStep()||s.bridges[s.i].ok)return
+  demonstrated=true
+  demo={start:now,angle:direction()}
+}
+function demoPosition(){
+  if(!demo)return s.lamp
+  const d=(quiet()?5:19)*sin(pi*sat((now-demo.start)/860))**2
+  return game.clampLamp(s.lamp.x+d*cos(demo.angle),s.lamp.z+d*sin(demo.angle)/D)
+}
 function guidance(){
-  const step=currentStep()
-  if(!step)return
-  const angle=Math.atan2((step[1]-s.lamp.z)*D,step[0]-s.lamp.x)
+  const angle=direction()
   const t=quiet()?.65:smooth((now%2100)/1550)
-  c.save();c.translate(wide?panelX:0,bottomY+32);c.rotate(angle)
+  c.save();c.translate(wide?panelX:0,bottomY+36);c.rotate(angle)
   line([[-22,0],[23,0]],'#ceae82',2)
   line([[15,-7],[23,0],[15,7]],gold,2.5)
   oval(-22+34*t,0,6,6,gold,cream,1.5)
   c.restore()
-  c.save();c.translate(boardX+s.lamp.x,s.lamp.z*D);c.rotate(angle)
-  const a=45+7*t
-  for(const [col,w] of [[ink,5],[cream,2.5]])line([[a-6,-6],[a,0],[a-6,6]],col,w)
+  // 灯罩边用同一个角度。垂直拖动时让箭身落在灯臂旁边。
+  const {x,z}=demoPosition()
+  const side=Math.abs(cos(angle))<.4||Math.abs(x+65*cos(angle))>169?
+    (x>0?-1:1):Math.sign(cos(angle))
+  const u=Math.max(-153,Math.min(153,x+side*51))
+  const v=Math.max(-327,z*D-85)
+  c.save();c.translate(boardX+u,v);c.rotate(angle);c.translate(5*t-2,0)
+  if(onStop())c.scale(1.25,1.25)
+  glow(0,0,27,'#ffdd65')
+  for(const [col,w] of [[ink,8],['#fff6ad',4]]){
+    line([[-16,0],[15,0]],col,w)
+    line([[5,-10],[15,0],[5,10]],col,w)
+  }
   c.restore()
 }
 function ui(){
   const n=s.n,sub=bottomY,g=s.gaps[s.i],ready=s.bridges[s.i]?.ok
   const onFoot=onStop()
-  const hint=(n===1||waiting>s.level.budget*1000/s.level.route.length)&&g&&!ready&&!s.fall
+  const near=g&&!ready&&s.bridges[s.i].fraction>.94
+  const later=s.bridges.some((b,i)=>i>s.i&&b.ok)
+  const hint=hinting()
   const center=wide?panelX:0,title=wide?panelX:22
   const room=wide?264:Math.min(204,2*(Math.min(153,W/2-28/unit)-Math.max(47/unit,48)-25/unit)+44)
   if(wide){
@@ -1242,22 +1825,29 @@ function ui(){
   text(say('name'+n),title,-base+topY+(wide?16:9),wide?26:23,cream,room,true)
   let main='story'+n,subline
   if(s.won){
-    main='won';subline=n===6?'dawn':'name'+(n+1)
-  }else if(s.fall){main='fall';subline='back'}
+    main=n===6?'won':'next';subline=n===6?'dawn':'name'+(n+1)
+  }else if(s.fall){main=fallReason;subline='back'}
   else if(!g){main='home';subline=n===6?'dawn':'step'}
-  else if(onFoot&&explainingWait&&waiting<8000){main='waitHere';subline='keepShadow'}
   else if(ready){
     const fish=n===1&&s.x>=g.left
-    main=fish?'fish':s.x<g.left?'ready':'step'
-    if(fish)subline='ride'
-  }else if(onFoot)main='easy'
+    main=fish?'fish':s.x<=g.left?'ready':'step'
+    subline=fish?'ride':onFoot||onBoard()?undefined:'hold'
+  }else if(onFoot){
+    const teaching=explainingWait&&waiting<8000
+    main=teaching?'waitHere':'foot';subline=teaching?'keepShadow':'ahead'
+  }else if(n===1&&!near){
+    main='drag';subline=waiting>3200?'clue1':'story1'
+  }else if(near||later){
+    main=near?'close':'first';subline='gap'
+  }else if(hint&&(n>2||demo||late())){
+    main='clue'+n;subline='drag'
+  }else if(n===6)subline='relay'
   else if(s.i&&n>=2&&n<=4)main='next'+n
-  if(hint){
-    if(n!==1||waiting>3200)main=onFoot?'foot':'clue'+n
-    subline='drag'
+  if(!s.fall&&now<reasonUntil&&!s.won){
+    main=fallReason;subline=ready?'hold':onFoot?'ahead':'first'
   }
-  text(say(main),center,sub-(subline?32:18),wide?19:21.5,cream,wide?264:352,true)
-  if(subline)text(say(subline),center,sub-4,wide?14:15,'#ffdbab',wide?264:354)
+  text(say(main),center,sub-(subline?32:18),Math.max(wide?19:21.5,15/unit),cream,wide?264:352,true)
+  if(subline)text(say(subline),center,sub-4,Math.max(wide?14:15,15/unit),'#ffdbab',wide?264:354)
   if(hint)guidance()
   if(wide||!hint)for(let i=1;i<=6;i++){
     const x=center+(i-3.5)*24,y=wide?sub-92:sub+31
@@ -1368,17 +1958,28 @@ function city(){
     c.restore()
     model(name,u,v,k,light,jump)
   }
-  const step=sat((t-4440)/(landingTime-4440))
+  if(light<1&&awake.length===4){
+    c.save();c.globalAlpha=1-light
+    beacon(4,now-Math.max(awake[3],poke),toys)
+    c.restore()
+  }
+  const step=sat((t-4330)/370)
   littleSun(x,y,{walking:run>0&&run<1,step:run*7*pi,happy:t>=landingTime,look:.8,
     down:t<landingTime?-1.6:0,scale:size,climb:smooth(step),toe:6*sin(step*pi)})
+  // 抬脚后先说话。预告留在下一行，录制脚本仍能读到完整章名。
+  if(t>=4700){
+    const y=wide?H*.098:Math.max(topY+44/unit,H*.098+16)
+    text(say('light'),0,top+y,Math.min(21,W*.05),'#342a46',W-105,true)
+  }
   if(t>=landingTime){
-    const titleY=top+H*.178
+    const titleY=top+H*.19+(wide?0:16)
     text(say('sky'),0,titleY,Math.min(36,W*.068),'#342a46',Math.min(W-110,520),true)
+    const y=titleY+30
+    text(say('preview'),0,y,Math.max(13,12/unit),'#59314a',112)
     for(const k of [-1,1]){
-      line([[k*61,titleY+31],[k*16,titleY+31]],'#a25e49',1.5)
-      oval(k*66,titleY+31,2,2,'#a25e49')
+      line([[k*91,y],[k*62,y]],'#a25e49',1.5)
+      star(k*96,y,5,'#a25e49')
     }
-    oval(0,titleY+31,6,6,'#ffda75','#b4694c',1.5)
     c.save();c.globalAlpha=1-smooth((t-landingTime)/500)
     glow(-71,sill-14,31,'#fff6af');c.restore()
   }
@@ -1388,17 +1989,26 @@ function draw(){
   c.clearRect(-W/2,-base,W,H)
   if(ending!==null){city();return}
   inspect();scene()
-  c.save();c.translate(boardX,0);river();sun();c.restore()
+  c.save();c.translate(boardX,0)
+  const ride=toys()
+  river();sun(ride);c.restore()
   ui()
 }
 function load(n){
   if(!Number.isInteger(n)||n<1||n>levels.length)throw new RangeError('1–6')
+  const same=n===s.n&&ending===null
   if(audio&&ending!==null){
     fadeEnd=Infinity
     night.gain.setTargetAtTime(nightLevel,audio.currentTime,.55)
     scheduleNight()
   }
-  press=snap=ending=null;s=game.start(n);waiting=celebrate=0;explainingWait=false
+  if(n!==s.n||ending!==null)demonstrated=false
+  keys.clear();press=snap=ending=demo=null
+  s=game.start(n);waiting=standing=celebrate=reasonUntil=0
+  awake=[];poke=-Infinity
+  explainingWait=false;fallReason=null
+  musicLoad(n,same)
+  remember(n)
   syncLabels();draw()
 }
 function finish(){
@@ -1406,11 +2016,13 @@ function finish(){
     s=game.start(6)
     for(const [x,z] of s.level.route){game.set(s,x,z);game.walk(s,15000)}
   }
-  press=snap=stillFor=null;ending=quiet()?endingTime:0
+  remember(1);keys.clear()
+  press=snap=stillFor=demo=null;ending=quiet()?endingTime:0
   if(audio){
     const t=audio.currentTime
     fadeEnd=t+4
     night.gain.setTargetAtTime(0,t,quiet() ? .08 : .8)
+    musicEnding()
   }
   syncLabels();draw()
 }
@@ -1418,10 +2030,16 @@ function move(x,z){
   if(ending!==null||s.won||!Number.isFinite(x)||!Number.isFinite(z))return
   const p=game.clampLamp(x,z)
   if(p.x===s.lamp.x&&p.z===s.lamp.z)return
-  const prev=s.bridges,fall=s.fall
+  demo=null
+  const prev=s.bridges,fall=s.fall,atRing=onStop()
   game.set(s,p.x,p.z)
-  if(!fall&&s.fall){explainingWait=false;effect('splash')}
-  else if(!fall&&s.bridges[s.i]?.ok&&!prev[s.i].ok)effect('join')
+  if(s.n===6&&!s.fall&&s.bridges[s.i]?.ok)awake[s.i]??=now
+  if(!fall&&s.fall){
+    fallReason=atRing?'slipped':'across'
+    reasonUntil=now+s.fall+2000
+    explainingWait=false;effect('splash')
+  }
+  else if(!fall)s.bridges.forEach(({ok},i)=>{if(ok&&!prev[i].ok)effect('join',i)})
 }
 function releaseLamp(){
   const step=currentStep()
@@ -1445,7 +2063,7 @@ function slideLamp(ms){
 }
 function advance(ms){
   if(!Number.isFinite(ms)||ms<0)return
-  scheduleNight()
+  scheduleAudio()
   if(snap){
     const dt=Math.min(ms,200-snap.elapsed)
     tick(dt)
@@ -1468,27 +2086,63 @@ function tick(ms){
     else if(s.n<6&&celebrate>=1600)load(s.n+1)
     return
   }
+  if(demo&&now-demo.start>=860)demo=null
+  if(keys.size)moveByKeys(ms)
   const before=s.i,first=s.gaps[0]
   // 仅把第一关过水的 765 ms 展开到约两秒。保留落水、停灯和岸上行走时钟。
   if(s.n===1&&!s.fall&&!s.i&&s.bridges[0].ok&&!quiet()){
     const approach=s.x>first.left?0:Math.max(s.settle,(first.left-s.x)/.069)
     const crossing=(first.right-Math.max(first.left,s.x))/.115
     const slow=Math.min(Math.max(0,ms-approach),crossing/.39)
-    if(s.x<=first.left&&slow>0)effect('splash')
+    if(s.x<=first.left&&slow>0)effect('leap')
     ms-=slow*.61
   }
   game.walk(s,ms)
-  if(!onStop())explainingWait=false
+  // 按落脚次序记住醒来的玩具。摔回岸上仍亮着，提前搭好的后段不抢戏。
+  const gap=s.gaps[s.i]
+  const count=s.i+Number(!s.fall&&s.bridges[s.i]?.ok&&(s.x>gap.left||s.n===6))
+  while(awake.length<count)awake.push(now)
+  if(!onStop()||s.bridges[s.i].ok)explainingWait=false
   else if(!taughtWait)taughtWait=explainingWait=true
-  if(s.won)effect('win')
+  if(s.won){keys.clear();syncLabels();effect('win')}
   waiting=s.i!==before?0:waiting+ms
+  standing=onStop()&&s.i===before?standing+ms:0
 }
+const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
+function moveByKeys(ms){
+  let dx=0,dz=0
+  for(const key of keys){dx+=arrows[key][0];dz+=arrows[key][1]}
+  const speed=smallSteps?20:Math.min(175,48+heldMs*.16)
+  const d=ms?speed*ms/1000:smallSteps?1:3
+  heldMs+=ms
+  move(s.lamp.x+dx*d,s.lamp.z+dz*d)
+}
+function clearKeys(){keys.clear();heldMs=0;smallSteps=false}
+window.addEventListener('blur',clearKeys)
+window.addEventListener('focusin',e=>{if(e.target.tagName==='BUTTON')clearKeys()})
+window.addEventListener('keydown',e=>{
+  if(press||s.won||ending!==null||e.target?.tagName==='BUTTON'||e.metaKey||e.altKey||e.ctrlKey)return
+  if(e.key==='Shift'){smallSteps=true;return}
+  if(!Object.hasOwn(arrows,e.key))return
+  e.preventDefault()
+  if(e.repeat||keys.has(e.key))return
+  if(!keys.size){heldMs=0;unlock();effect('drag')}
+  smallSteps=e.shiftKey;snap=demo=null
+  keys.add(e.key);moveByKeys(0)
+})
+window.addEventListener('keyup',e=>{
+  if(e.key==='Shift')smallSteps=false
+  if(keys.delete(e.key)&&!keys.size)releaseLamp()
+})
 canvas.onpointerdown=e=>{
-  if(press||!e.isPrimary||e.button!==0||ending!==null)return
-  unlock()
-  snap=null
+  if(press||!e.isPrimary||e.button!==0||ending!==null||s.won)return
+  unlock();clearKeys()
+  snap=demo=null
   canvas.setPointerCapture(e.pointerId)
-  press={id:e.pointerId,px:e.clientX,py:e.clientY}
+  const {灯}=screenLayout()
+  const lamp=Math.hypot(e.clientX-灯.x,e.clientY-灯.y)<32*unit
+  press={id:e.pointerId,px:e.clientX,py:e.clientY,lamp}
+  if(lamp&&s.settle)s.settle=600
 }
 function dragLamp(e){
   const dx=e.clientX-press.px,dy=e.clientY-press.py
@@ -1497,6 +2151,7 @@ function dragLamp(e){
   if(!press.dragged){effect('drag');press.dragged=true}
   press.px=e.clientX;press.py=e.clientY
   move(s.lamp.x+dx/unit,s.lamp.z+dy/(unit*D))
+  s.settle=600
 }
 canvas.onpointermove=e=>{
   if(press?.id!==e.pointerId)return
@@ -1508,7 +2163,10 @@ canvas.onpointerup=e=>{
   unlock()
   if(e.button===0){
     dragLamp(e)
+    // 已搭好就缩短余下等待。没搭好时，吸附仍须走完原有的支撑检查。
+    if(press.dragged||press.lamp)s.settle=Math.min(120,s.settle)
     if(press.dragged)releaseLamp()
+    else if(!pat(e))demonstrate()
   }
   press=null
 }
@@ -1521,7 +2179,7 @@ if(language){
     else if(!muted)unlock()
     syncLabels()
   }
-  retry.onclick=()=>{if(ending===null)load(s.n)}
+  retry.onclick=()=>{if(ending===null&&!s.won)load(s.n)}
   again.onclick=()=>{if(ending===endingTime)load(1)}
 }
 const loading=preload()
@@ -1542,6 +2200,7 @@ function frame(t){
   if(dt>=(quiet()?32:0)){
     last=t
     if(ending===null||ending<endingTime){advance(Math.min(dt,80));draw()}
+    else scheduleAudio()
   }
   requestAnimationFrame(frame)
 }
@@ -1554,4 +2213,4 @@ if(!loading)startDrawing()
 </script>
 </html>
 
-<!-- sprites sha256=3ec2b66c56bffca1279a5e5dd55912cd13b0cdd70e6b7be19f45ba2e480f46a3 -->
+<!-- sprites sha256=6830d8f205213ff42eaf97159cef62b83f7771fb78b84bb6863eafca863bd8b5 -->
