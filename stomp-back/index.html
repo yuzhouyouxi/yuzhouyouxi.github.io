@@ -240,8 +240,13 @@ class Game{
     const t=raw-latency,p=this.phase(t)
     if(p==='noise'){
       // 持续狂按也能等到回声。
-      if(this.span>=5||this.queuedTo>this.stop&&raw+.12>=this.stop)return []
+      if(this.taps.length>=3&&(this.span>=5||this.queuedTo>this.stop&&raw+.12>=this.stop))return []
       this.taps.push(t)
+      // 前三下收齐再限长，固定第三下，按原比例缩短回敲和敲门的间隔。
+      if(this.taps.length===3&&this.span>=5){
+        const k=4.999/this.span
+        this.taps=this.taps.map(v=>t-(t-v)*k)
+      }
       if(this.taps.length>=3){
         this.stop=t+1
         this.bpm=tempo(this.taps)
@@ -2112,6 +2117,7 @@ async function picture(src){
 const S=sprites(art,Object.fromEntries(await Promise.all(Object.entries(art.贴图).map(async([name,item])=>
   [name,await picture(packed?item.文件:'../模型/贴图/网页/'+item.文件)]))),surface)
 addEventListener('pointerdown',e=>{
+  if(e.button!==0)return
   e.preventDefault()
   press()
 })
