@@ -15,10 +15,12 @@
 *{margin:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{background:linear-gradient(rgb(255 255 255/0),rgb(255 255 255/.5)) #a8def8;overflow:hidden;display:grid;place-items:center;height:100dvh}
 canvas{display:block;cursor:pointer}
+#sound{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:94%;padding:14px 22px;border:3px solid #254056;border-radius:22px;background:#fff4d8;color:#254056;text-align:center;font:900 clamp(18px,3vw,32px)/1.4 system-ui;pointer-events:none}
 p{position:fixed;inset:38% 24px auto;text-align:center;font:600 18px/1.7 system-ui;color:#253f56;opacity:0;animation:late 0s 3s forwards}
 @keyframes late{to{opacity:1}}
 </style>
 <canvas width="1280" height="720" aria-label="Stomp Back. Tap or press Space"></canvas>
+<div id="sound" role="status" hidden></div>
 <p>Still loading… If nothing shows up, please open this page in the latest Chrome, Edge, Firefox or Safari.<br>画面一直没出来的话，请换最新版的浏览器打开。</p>
 <script type="module">
 const M={}
@@ -1927,12 +1929,48 @@ const roster=[{"kind":"slipper","author":"wlabarron","url":"https://freesound.or
 const recordings=new URLSearchParams(location.hash.slice(1)).get('real')==='off'?null:unpack(roster)
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 let ac,master,building,g,origin,cursor,pulses=[],bangs=[],clash,cue,starting=false
+const zh=/^zh/i.test(navigator.language)
+const sound=document.querySelector('#sound')
+const retry=zh?'声音停住了，点一下继续':'Sound is paused. Tap to continue.'
+const advice=zh?'请打开声音，或换个支持声音的浏览器。':'Please enable sound or try another browser.'
+let unavailable=false,paused=false,lastTime,lastMove
+function soundMessage(text){
+  sound.textContent=text
+  sound.hidden=!text
+}
+function noAudio(){
+  unavailable=true
+  soundMessage(advice)
+}
+// resume 可能拒绝、同步抛错，也可能一直不返回。只看音频时钟，不等它才开局。
+async function changeAudio(action){
+  try{await ac[action]()}
+  catch{} // 触屏抬手时还有一次机会，仍没走再由下面的时钟提示。
+}
+function watchClock(ms){
+  if(!g||unavailable||document.hidden)return
+  const time=ac.currentTime
+  if(time!==lastTime){
+    lastTime=time
+    lastMove=ms
+    if(paused){
+      paused=false
+      soundMessage('')
+    }
+  }else if(!paused&&ms-lastMove>=1500){
+    paused=true
+    soundMessage(retry)
+  }
+}
 const sample=bank(156,recordings),buffer=new WeakMap(),active=new Map(),walls=new Map()
 function audioBuffer(data){
+  if(unavailable)return
   if(!buffer.has(data)){
-    const b=new AudioBuffer({length:data.length,sampleRate:rate,numberOfChannels:1})
-    b.copyToChannel(data,0)
-    buffer.set(data,b)
+    try{
+      const b=new AudioBuffer({length:data.length,sampleRate:rate,numberOfChannels:1})
+      b.copyToChannel(data,0)
+      buffer.set(data,b)
+    }catch{noAudio();return}
   }
   return buffer.get(data)
 }
@@ -1940,12 +1978,13 @@ const warm=sample.warm()
 const ready=new Promise(resolve=>{
   const schedule=fn=>globalThis.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,5)
   function batch(){
+    if(unavailable){resolve();return}
     // 已经点了开始就别再省着算，尽快备齐。
     const end=performance.now()+(starting?45:7)
     do{
       const {value:data,done}=warm.next()
       if(done){resolve();return}
-      audioBuffer(data)
+      if(!audioBuffer(data)){resolve();return}
     }while(performance.now()<end)
     // 首批就能开局，余下的继续预热。首次碰到的组合按需缓存。
     resolve()
@@ -1990,7 +2029,9 @@ function play(e){
   }
   const data=sample(e)
   const node=ac.createBufferSource()
-  node.buffer=audioBuffer(data)
+  const b=audioBuffer(data)
+  if(!b)return
+  node.buffer=b
   node.playbackRate.value=speed(e)
   let bus=e.wall?wall(e.wall):building
   if(e.kind==='bang'){
@@ -2027,15 +2068,20 @@ function play(e){
   return node
 }
 function pump(){
-  if(!g)return
+  if(!g||unavailable)return
   const t=now(),until=t+.09
   for(const e of g.events(Math.max(t-.02,cursor),until))play(e)
   cursor=until
 }
-async function press(){
-  if(starting)return
-  if(!ac){
-    ac=new AudioContext({latencyHint:'interactive'})
+function createAudio(){
+  if(typeof AudioContext!=='function'){noAudio();return}
+  try{ac=new AudioContext({latencyHint:'interactive'})}
+  catch(error){
+    if(error?.name==='NotSupportedError')noAudio()
+    else soundMessage(retry+' '+advice)
+    return
+  }
+  try{
     master=ac.createGain()
     // 给合击留出余量，避免 WaveShaper 在进入 safety 前就把输入截到 ±1。
     master.gain.value=.25
@@ -2044,8 +2090,20 @@ async function press(){
     master.connect(limiter)
     limiter.connect(ac.destination)
     setInterval(pump,20)
+  }catch{noAudio();return}
+  if(!sound.hidden)soundMessage('')
+  return true
+}
+async function press(){
+  if(starting||unavailable||document.hidden)return
+  if(!ac&&!createAudio())return
+  if(paused){
+    // 有的设备报 running，时钟却不走。重新唤醒原来的声音，保留已排好的节拍。
+    if(ac.state==='running'&&ac.currentTime===lastTime)changeAudio('suspend')
+    changeAudio('resume')
+    return
   }
-  ac.resume()
+  changeAudio('resume')
   // 手停不下来的人，先让他看清结尾，一秒后再按才开新的一局。
   const ended=g?now()-latency()-g.done:Infinity
   if(ended>=0&&ended<1)return
@@ -2053,6 +2111,7 @@ async function press(){
     starting=true
     await ready
     starting=false
+    if(unavailable)return
     // 隔离每一局的总线，连已经排队但尚未发声的音源和滤波余音一起清掉。
     building?.disconnect()
     for(const node of active.keys())node.stop()
@@ -2072,6 +2131,8 @@ async function press(){
     pulses=[]
     bangs=[]
     pump()
+    lastTime=ac.currentTime
+    lastMove=performance.now()
     return
   }
   const t=now(),lag=Math.min(t-entry,latency())
@@ -2122,11 +2183,17 @@ addEventListener('pointerdown',e=>{
   press()
 })
 // 触屏浏览器可能到抬手才授予音频播放权限。
-addEventListener('pointerup',()=>{if(ac&&ac.state!=='running')ac.resume()})
+addEventListener('pointerup',()=>{
+  if(ac&&!unavailable&&!document.hidden&&ac.state!=='running')changeAudio('resume')
+})
 // 切到别的标签就停下来等，回来从原处接着唱。
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)ac?.suspend()
-  else ac?.resume()
+  if(!ac||unavailable)return
+  if(document.hidden)changeAudio('suspend')
+  else{
+    lastMove=performance.now()
+    changeAudio('resume')
+  }
 })
 addEventListener('keydown',e=>{
   if(e.code==='Space'){
@@ -2136,7 +2203,6 @@ addEventListener('keydown',e=>{
 })
 
 // 看浏览器的语言：中文用中文，其余用英文。
-const zh=/^zh/i.test(navigator.language)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 document.documentElement.lang=zh?'zh':'en'
 const words=zh
@@ -2272,8 +2338,12 @@ function taskHeader(L,task,text,t){
   ctx.globalAlpha=1
   if(hint)tip(L,hint)
 }
+function lastPulse(matches){
+  for(let i=pulses.length-1;i>=0;i--)if(matches(pulses[i]))return pulses[i]
+}
 function draw(){
-  const L=viewport(),{W,H,tall,rooms,me}=L,clock=performance.now()/1000
+  const L=viewport(),{W,H,tall,rooms,me}=L,ms=performance.now(),clock=ms/1000
+  watchClock(ms)
   const t=g?heard():0,p=g?g.phase(t):'title'
   const openAge=t-(g?.opened??Infinity)
   const push=ease((t-(g?.pushed??Infinity))/.46),pull=ease((openAge-4.5)/.5)
@@ -2296,10 +2366,10 @@ function draw(){
   ctx.translate((width-W)/2,0)
   pulses=pulses.filter(e=>t-e.t<.65)
   const pulse=(name,span=.27)=>{
-    const e=pulses.findLast(e=>e.kind===name&&t>=e.t)
+    const e=lastPulse(e=>e.kind===name&&t>=e.t)
     return e?Math.sin(Math.PI*Math.min(1,(t-e.t)/span)):0
   }
-  const flash=pulses.findLast(e=>e.mark!==undefined&&e.t<=t&&t-e.t<.31)
+  const flash=lastPulse(e=>e.mark!==undefined&&e.t<=t&&t-e.t<.31)
   const marks=g?g.marks.map(dt=>50+198*dt/Math.max(1.5,g.span)):[]
   const jam=p==='jam',done=p==='done',open=p==='open',baby=p==='baby',you=p==='you'
   const running=['place','listen','jam','baby','you'].includes(p)
@@ -2321,9 +2391,9 @@ function draw(){
   const awake=g&&t>=g.baby,smile=baby&&t>=g.laugh
   const round=p==='listen'?g.rounds.at(-1):null
   const solo=round?.who??-1
-  const match=!baby&&pulses.findLast(e=>e.follow!==undefined&&t>=e.t&&t-e.t<.38)
-  const flip=!baby&&pulses.findLast(e=>e.cheer!==undefined&&t>=e.t&&t-e.t<.52)
-  const count=pulses.findLast(e=>e.countdown&&t>=e.t&&t-e.t<.24)
+  const match=!baby&&lastPulse(e=>e.follow!==undefined&&t>=e.t&&t-e.t<.38)
+  const flip=!baby&&lastPulse(e=>e.cheer!==undefined&&t>=e.t&&t-e.t<.52)
+  const count=lastPulse(e=>e.countdown&&t>=e.t&&t-e.t<.24)
   const status={...words,title:starting?words.wait:words.title,noise:g?.taps.length>=3?words.letgo:words.knock,
     done:words.again}
   // 宝宝：平时含着奶嘴睡，被踩到先皱一下脸，第三下才哭。后来偷看，笑，跟着一起玩。
@@ -2435,7 +2505,7 @@ function draw(){
   function lightWall(i,h){
     if(bar<1)return
     const kind=i===5?'giggle':i===4?'mine':family[i]
-    const note=pulses.findLast(e=>e.kind===kind&&!e.follows&&!e.shake&&e.t<=t&&t-e.t<.36)
+    const note=lastPulse(e=>e.kind===kind&&!e.follows&&!e.shake&&e.t<=t&&t-e.t<.36)
     if(!note)return
     const tint=colors[i]??'#ff9eb7'
     ctx.save()
